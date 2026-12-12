@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="96Lab">
+<title>홈페이지용 링크</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#f6f2ec; --card:#fff; --ink:#2b2420; --sub:#7a6f66; --line:#e6ddd2; --brand:#86530B; --brand2:#a8691a; --soft:#f3e9dc; --ok:#2f8a57; --bad:#b23b3b; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:16px;line-height:1.55}
+  button,input{font:inherit;color:inherit}
+  header{padding:16px;background:#fff;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:18px;font-weight:800} header h1 span{color:var(--brand)}
+  main{max-width:640px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:14px}
+  h2{font-size:17px;margin:0 0 6px} .sub{color:var(--sub);font-size:14px;margin:0 0 12px}
+  input[type=text]{width:100%;padding:13px 12px;border:1px solid #d9cbb9;border-radius:10px;background:#fff;font-size:16px}
+  .btn{border:1px solid #d9cbb9;background:#fff;border-radius:10px;padding:12px 16px;cursor:pointer;font-weight:700;text-decoration:none;display:inline-block;text-align:center;color:inherit}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .row{display:flex;gap:8px;margin-top:10px} .row .btn{flex:1}
+  .out{word-break:break-all;background:var(--soft);border-radius:10px;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:14.5px;margin-top:6px}
+  img{width:100%;border-radius:10px;border:1px solid var(--line);display:block;background:#eee;aspect-ratio:16/9;object-fit:cover}
+  .msg{font-size:14.5px;margin-top:8px;min-height:20px} .ok{color:var(--ok)} .bad{color:var(--bad)}
+  .hidden{display:none!important}
+  footer{text-align:center;color:var(--sub);font-size:13px;padding:8px 16px 28px}
+</style>
+</head>
+<body>
+<header><h1><span>진주갈릴리교회</span> 홈페이지용 링크</h1></header>
+<main>
+  <div class="card">
+    <h2>유튜브 주소를 붙여 넣으세요</h2>
+    <p class="sub">휴대폰에서 복사한 짧은 주소(youtu.be/…)도 괜찮아요. 홈페이지에 걸리는 긴 주소와 썸네일 사진을 만들어 드려요.</p>
+    <input type="text" id="in" placeholder="https://youtu.be/…" autocomplete="off" inputmode="url">
+    <div class="row"><button class="btn" id="paste">붙여넣기</button><button class="btn" id="clear">지우기</button></div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card hidden" id="res">
+    <h2>홈페이지에 넣을 주소</h2>
+    <div class="out" id="long"></div>
+    <div class="row"><button class="btn primary" id="copy">주소 복사</button><a class="btn" id="open" target="_blank" rel="noopener">영상 열어 보기</a></div>
+    <div class="msg" id="cmsg"></div>
+
+    <h2 style="margin-top:18px">썸네일 사진</h2>
+    <p class="sub" id="tsub">홈페이지 게시글에 넣을 사진이에요.</p>
+    <img id="thumb" alt="썸네일">
+    <div class="row"><button class="btn primary" id="save">사진 저장</button><a class="btn" id="topen" target="_blank" rel="noopener">사진만 열기</a></div>
+    <div class="msg" id="tmsg"></div>
+  </div>
+</main>
+<footer>진주갈릴리교회 영상 도우미 · 만든 곳 <b>96Lab</b></footer>
+<script>
+const $=id=>document.getElementById(id);
+/* 유튜브 주소에서 영상 번호(11자리) 뽑기: youtu.be/ID, watch?v=ID, shorts/ID, live/ID, embed/ID 모두 */
+function videoId(s){
+  s=(s||'').trim(); if(/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  let u; try{ u=new URL(/^https?:/i.test(s)?s:'https://'+s); }catch(e){ return null; }
+  const h=u.hostname.replace(/^(www\.|m\.|music\.)/,'');
+  if(h==='youtu.be') return (u.pathname.split('/')[1]||'').slice(0,11)||null;
+  if(h==='youtube.com'||h==='youtube-nocookie.com'){
+    const v=u.searchParams.get('v'); if(v) return v.slice(0,11);
+    const m=u.pathname.match(/^\/(shorts|live|embed|v)\/([A-Za-z0-9_-]{11})/); if(m) return m[2];
+  }
+  return null;
+}
+let ID=null, THUMB='';
+function show(){
+  const id=videoId($('in').value); $('cmsg').textContent=''; $('tmsg').textContent='';
+  if(!$('in').value.trim()){ $('res').classList.add('hidden'); $('msg').textContent=''; return; }
+  if(!id){ $('res').classList.add('hidden'); $('msg').className='msg bad'; $('msg').textContent='유튜브 주소가 아닌 것 같아요. 다시 확인해 주세요.'; return; }
+  ID=id; const long='https://www.youtube.com/watch?v='+id;
+  $('msg').className='msg ok'; $('msg').textContent='영상 번호: '+id;
+  $('long').textContent=long; $('open').href=long; $('res').classList.remove('hidden');
+  // 가장 큰 썸네일(1280×720)이 없으면(올린 직후 등) 작은 것으로
+  const big='https://i.ytimg.com/vi/'+id+'/maxresdefault.jpg', small='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';
+  const im=$('thumb'); im.onload=()=>{ if(im.naturalWidth<=120 && im.src===big){ im.src=small; return; } THUMB=im.src; $('topen').href=im.src;
+    $('tsub').textContent = im.src===big ? '홈페이지 게시글에 넣을 사진이에요 (1280×720).' : '큰 사진이 아직 준비되지 않아 작은 사진이에요. 올린 지 얼마 안 됐으면 몇 분 뒤 다시 열어 보세요.'; };
+  im.onerror=()=>{ if(im.src===big) im.src=small; else $('tmsg').textContent='썸네일을 불러오지 못했어요.'; };
+  im.src=big;
+  try{ localStorage.setItem('gcw_lastlink', $('in').value.trim()); }catch(e){}
+}
+$('in').addEventListener('input', show);
+$('paste').onclick=async()=>{ try{ $('in').value=await navigator.clipboard.readText(); show(); }catch(e){ $('in').focus(); $('msg').className='msg'; $('msg').textContent='여기를 길게 눌러 "붙여넣기"를 골라 주세요.'; } };
+$('clear').onclick=()=>{ $('in').value=''; show(); $('in').focus(); };
+$('copy').onclick=async()=>{ const t=$('long').textContent;
+  try{ await navigator.clipboard.writeText(t); $('cmsg').className='msg ok'; $('cmsg').textContent='복사했어요. 홈페이지에 붙여 넣으세요.'; }
+  catch(e){ const r=document.createRange(); r.selectNodeContents($('long')); const s=getSelection(); s.removeAllRanges(); s.addRange(r); $('cmsg').className='msg'; $('cmsg').textContent='주소를 선택해 뒀어요. 길게 눌러 복사해 주세요.'; } };
+$('save').onclick=async()=>{ if(!THUMB) return; const name='썸네일_'+ID+'.jpg';
+  try{ const b=await (await fetch(THUMB,{mode:'cors'})).blob(); const f=new File([b],name,{type:'image/jpeg'});
+    if(navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f]}); return; }   // 휴대폰: 공유 → "이미지 저장"
+    const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    $('tmsg').className='msg ok'; $('tmsg').textContent='사진을 받았어요.'; }
+  catch(e){ if(e && e.name==='AbortError') return; $('tmsg').className='msg'; $('tmsg').textContent='사진을 길게 눌러 "사진에 저장"(또는 "이미지 다운로드")을 골라 주세요.'; } };
+// 주소에 ?v=영상번호 가 붙어 오면 바로 보여 줌 (도우미가 업로드 뒤 이 페이지로 링크할 때)
+const q=new URLSearchParams(location.search).get('v');
+if(q){ $('in').value=q.length===11?'https://youtu.be/'+q:q; show(); }
+else { try{ const l=localStorage.getItem('gcw_lastlink'); if(l){ $('in').value=l; show(); } }catch(e){} }
+</script>
+</body>
+</html>

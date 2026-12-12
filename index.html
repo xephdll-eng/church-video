@@ -108,6 +108,7 @@
 <header>
   <h1><span>진주갈릴리교회</span> 영상 도우미</h1>
   <span class="sp"></span>
+  <a class="link" href="link.html" target="_blank" style="text-decoration:none">홈페이지용 링크</a>
   <button class="link" id="openAdv" title="예전 편집기(타임라인)로 직접 고치기">고급: 직접 편집</button>
   <button class="link" id="openSet">⚙ 설정</button>
 </header>
@@ -724,7 +725,9 @@ async function runJob(j, up, save){
     catch(e){ notes.push(e.status===403 ? '썸네일 ✗ (채널 인증이 필요해요: 유튜브 스튜디오 → 설정 → 채널 → 기능 사용 자격)' : '썸네일 ✗ ('+e.message+')'); }
     if(j.playlist){ try{ await YT.addToPlaylist(j.playlist, res.id); notes.push('재생목록 ✓'); }catch(e){ notes.push('재생목록 ✗ ('+e.message+')'); } }
     jst(j,'fin', notes.some(n=>n.includes('✗'))?'bad':'ok', notes.join(' · ')||'끝');
-    j.box.querySelector('[data-done]').innerHTML=`<div class="done-box"><b>올렸어요!</b> ${j.privacy==='private'?'지금은 <b>비공개</b>예요. 확인하고 공개로 바꿔 주세요.':''}<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn primary" target="_blank" href="https://studio.youtube.com/video/${encodeURIComponent(res.id)}/edit">유튜브 스튜디오에서 보기</a><a class="btn" target="_blank" href="https://youtu.be/${encodeURIComponent(res.id)}">영상 주소 열기</a>${j.thumb && notes.some(n=>n.startsWith('썸네일 ✗')) ? '<button class="btn" data-rethumb>썸네일 다시 넣기</button>' : ''}</div></div>`;
+    j.box.querySelector('[data-done]').innerHTML=`<div class="done-box"><b>올렸어요!</b><div style="margin:10px 0 2px;font-size:14px;color:var(--sub)">홈페이지에 넣을 주소</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code data-long style="font-size:14.5px">https://www.youtube.com/watch?v=${esc(res.id)}</code><button class="btn small" data-cp="long">주소 복사</button><button class="btn small" data-cp="share" title="홈페이지 담당자에게 카톡으로 보내면, 휴대폰에서 주소 복사와 썸네일 저장을 할 수 있어요">홈페이지 담당자용 링크 복사</button></div> ${j.privacy==='private'?'지금은 <b>비공개</b>예요. 확인하고 공개로 바꿔 주세요.':''}<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn primary" target="_blank" href="https://studio.youtube.com/video/${encodeURIComponent(res.id)}/edit">유튜브 스튜디오에서 보기</a><a class="btn" target="_blank" href="https://www.youtube.com/watch?v=${encodeURIComponent(res.id)}">영상 열기</a>${j.thumb && notes.some(n=>n.startsWith('썸네일 ✗')) ? '<button class="btn" data-rethumb>썸네일 다시 넣기</button>' : ''}</div></div>`;
+    j.box.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{ const t= b.dataset.cp==='long' ? 'https://www.youtube.com/watch?v='+res.id : new URL('link.html?v='+encodeURIComponent(res.id), location.href).href;
+      try{ await navigator.clipboard.writeText(t); const o=b.textContent; b.textContent='복사했어요 ✓'; setTimeout(()=>b.textContent=o,1600); }catch(e){ prompt('복사해 주세요', t); } });
     const rt=j.box.querySelector('[data-rethumb]');
     if(rt) rt.onclick=async()=>{ rt.disabled=true; rt.textContent='넣는 중…';
       try{ if(!YT.signedIn) await doSignIn(); await YT.setThumbnail(res.id, await GEN.win.canvasToJpeg(gq(j.thumb))); rt.textContent='썸네일 넣었어요 ✓'; jst(j,'fin','ok',notes.map(n=>n.startsWith('썸네일 ✗')?'썸네일 ✓':n).join(' · ')); }
