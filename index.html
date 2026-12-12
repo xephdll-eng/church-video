@@ -99,6 +99,7 @@
   .vrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;text-align:left}
   .modes{display:flex;gap:4px;flex:none} .mode{border:1px solid #d9cbb9;background:#fff;border-radius:8px;padding:5px 10px;font-size:13.5px;cursor:pointer} .mode.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
   .vrow>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .vrow select{width:auto;padding:5px 8px;font-size:14px}
+  [data-caps] .vrow{flex-wrap:nowrap;gap:5px;padding:6px 8px} [data-caps] .btn.small{padding:4px 7px;font-size:13px} [data-caps] input{min-width:90px!important}
   #gen{position:absolute;left:-12000px;top:0;width:1400px;height:900px;border:0}
   @media (max-width:820px){ .row,.row3,.review,.thumbs,.slots{grid-template-columns:1fr} .steps{flex-wrap:wrap} .step{flex:1 1 45%} }
 </style>
@@ -471,14 +472,14 @@ function shortEditor(el){
       <div class="field" style="margin-top:10px"><label>설명</label><textarea data-desc rows="3"></textarea></div>
       <div class="row" style="margin-top:10px"><div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option></select></div>
         <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">3단계에서 로그인하면 고를 수 있어요</div></div></div>
-      <div class="actions" style="justify-content:flex-start"><button class="btn small" data-back>다른 후보 고르기</button><button class="btn small" data-off>쇼츠 안 만들기</button></div></div>
-      <div style="text-align:center"><canvas width="1080" height="1920" style="width:min(100%,300px);aspect-ratio:9/16;border-radius:14px;background:#111;box-shadow:0 6px 20px rgba(0,0,0,.18)"></canvas><div class="help" style="font-size:13px;color:var(--sub)">미리보기</div></div></div>
+      <div class="actions" style="justify-content:flex-start"><button class="btn small" data-back>다른 후보 고르기</button><button class="btn small" data-off>쇼츠 안 만들기</button></div>
     <details class="box" open data-capbox><summary>자막 싱크 맞추기</summary>
       <p class="help" style="font-size:13.5px;color:var(--sub);margin:8px 0">자막이 통째로 빠르거나 느리면 <b>전체 옮기기</b>, 줄마다 다르면 <b>탭으로 맞추기</b>(재생하면서 다음 줄이 시작될 때마다 스페이스바)를 쓰세요. 글자도 고칠 수 있어요.</p>
       <div class="actions" style="justify-content:flex-start;margin:0 0 8px"><b style="font-size:14px">전체 옮기기</b><button class="btn small" data-sh="-0.5">−0.5초</button><button class="btn small" data-sh="-0.1">−0.1초</button><button class="btn small" data-sh="0.1">+0.1초</button><button class="btn small" data-sh="0.5">+0.5초</button>
         <span style="flex:1"></span><button class="btn small primary" data-tap>탭으로 맞추기 시작</button><button class="btn small" data-recap>자막 처음 상태로</button></div>
       <div data-tapbar class="hidden" style="background:#fff7e8;border:1px solid #f0d9b5;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:15px"><b>다음 줄:</b> <span data-tapnext></span><div class="actions" style="justify-content:flex-start;margin-top:8px"><button class="btn primary" data-tapbtn>지금! (스페이스바)</button><button class="btn small" data-tapstop>그만하기</button></div></div>
-      <div data-caps style="max-height:340px;overflow:auto"></div></details>`;
+      <div data-caps style="max-height:300px;overflow:auto;position:relative"></div></details></div>
+            <div style="text-align:center;position:sticky;top:84px;align-self:start"><canvas width="1080" height="1920" style="width:min(100%,300px);aspect-ratio:9/16;border-radius:14px;background:#111;box-shadow:0 6px 20px rgba(0,0,0,.18)"></canvas><div class="help" style="font-size:13px;color:var(--sub)">미리보기</div></div></div>`;
   j.el=el; const v=el.querySelector('video'), cv=el.querySelector('canvas'), g=cv.getContext('2d'); let stopAt=null; let capsReady=false;
   const draw=()=>{ if(!v.videoWidth) return; try{ Enc.drawShort(g,1080,1920,v,v.videoWidth,v.videoHeight,v.currentTime,shortOpts(j)); }catch(e){} };
   ['seeked','loadeddata','pause'].forEach(ev=>v.addEventListener(ev,draw));
@@ -517,7 +518,7 @@ function shortEditor(el){
         drawCaps(); draw(); });
       capsBox.appendChild(r); }); hl(); };
   let lastHl=-2; const hl=()=>{ const t=v.currentTime, k=j.caps.findIndex(c=>t>=c.s && t<c.e); if(k===lastHl) return; lastHl=k;
-    capsBox.querySelectorAll('.vrow').forEach(r=>{ const on=+r.dataset.ci===k; r.style.background=on?'#fff3dc':''; r.style.borderColor=on?'var(--brand)':''; if(on && !v.paused) r.scrollIntoView({block:'nearest'}); }); };
+    capsBox.querySelectorAll('.vrow').forEach(r=>{ const on=+r.dataset.ci===k; r.style.background=on?'#fff3dc':''; r.style.borderColor=on?'var(--brand)':''; if(on && !v.paused){ const top=r.offsetTop - capsBox.clientHeight/2 + r.offsetHeight/2; capsBox.scrollTo({top:Math.max(0,top), behavior:'smooth'}); } }); };
   v.addEventListener('timeupdate',hl); v.addEventListener('seeked',hl);
   el.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{ const d=+b.dataset.sh; j.caps.forEach(c=>{ c.s=Math.max(0,c.s+d); c.e=Math.max(c.s+0.3,c.e+d); }); drawCaps(); draw(); });
   el.querySelector('[data-recap]').onclick=()=>{ j.caps=capsFor(j.A-30,j.B+30).map(x=>({s:r3(x.s),e:r3(x.e),t:x.t})); drawCaps(); draw(); };
