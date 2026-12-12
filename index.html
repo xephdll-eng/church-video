@@ -160,7 +160,9 @@
   <section id="s2" class="hidden">
     <div class="card" id="bForm">
       <h2>주보 내용과 썸네일 <span class="pill" id="bState">직접 넣어도 돼요</span></h2>
-      <p class="lead" style="margin-bottom:14px">글자를 읽는 거라 틀린 글자가 있을 수 있어요. 고치면 썸네일·영상 첫 화면·유튜브 제목에 바로 반영돼요.</p>
+      <p class="lead" style="margin-bottom:14px">글자를 읽는 거라 <b>한 글자만 빠져도 뜻이 바뀔 수 있어요.</b> 아래 주보 사진과 한 글자씩 비교해 주세요. 고치면 썸네일·영상 첫 화면·유튜브 제목에 바로 반영돼요.</p>
+      <details class="box" id="bPicBox" open><summary>주보 사진과 비교하기 <span class="help" style="font-weight:400;color:var(--sub)">(사진을 누르면 크게 보여요)</span></summary>
+        <div style="margin-top:10px;max-height:420px;overflow:auto;border-radius:10px;border:1px solid var(--line);background:#fff"><img id="bPic" alt="주보" style="width:100%;display:block;cursor:zoom-in"></div></details>
       <div class="row3">
         <div class="field"><label for="fTitle">설교 제목</label><input type="text" id="fTitle"></div>
         <div class="field"><label for="fVerse">성경 본문</label><input type="text" id="fVerse" placeholder="예: 합 3:17-19"></div>
@@ -324,7 +326,7 @@ function setSlot(k, ok, txt){ $(k+'Slot').textContent=txt; $(k+'SlotBox').classL
 window.onWfStatus=(s,t)=>{ const n=parseInt(t,10); if(!isNaN(n)) $('anaMsg').textContent=`소리 크기 살펴보는 중 ${n}%`; };
 let RESTART=false;
 async function takeFiles(files){ if(RUNNING) return; const b=files.find(isImg), vs=files.filter(isVid);
-  if(b){ BFILE=b; setSlot('b',true,b.name); }
+  if(b){ BFILE=b; setSlot('b',true,b.name); const im=$('bPic'); if(im.src) URL.revokeObjectURL(im.src); im.src=URL.createObjectURL(b); }
   let added=0; for(const v of vs) if(await addVideo(v)) added++;
   if(b || added){ if(BUSY){ RESTART=true; asrStop=true; } else maybeStart(); } }
 async function addVideo(file){
@@ -406,6 +408,7 @@ $('vFile').onchange=e=>{ const f=[...e.target.files]; e.target.value=''; if(f.le
 dropZone($('allDrop'), takeFiles);
 $('anaStop').onclick=()=>{ asrStop=true; };
 $('toReview').onclick=()=>go(2);
+$('bPic').onclick=()=>{ const im=$('bPic'); const big=im.style.width==='200%'; im.style.width=big?'100%':'200%'; im.style.cursor=big?'zoom-in':'zoom-out'; };
 
 /* ---------- 쇼츠 (선택): 검수하는 동안 뒤에서 설교 전체를 받아 적고 후보를 고름 ---------- */
 const SHORT={st:'idle', prog:0, cands:[], segs:[], job:null, ctl:null, err:''};
