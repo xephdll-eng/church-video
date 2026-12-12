@@ -32,7 +32,17 @@ const YT = (()=>{
   async function channel(){ const j=await api('GET','channels?part=snippet&mine=true'); const c=j.items&&j.items[0]; return c ? {id:c.id, title:c.snippet.title} : null; }
   async function playlists(){ let out=[], pt=''; do{ const j=await api('GET',`playlists?part=snippet&mine=true&maxResults=50${pt?'&pageToken='+pt:''}`); out=out.concat((j.items||[]).map(p=>({id:p.id, title:p.snippet.title}))); pt=j.nextPageToken||''; }while(pt && out.length<300); return out; }
   async function addToPlaylist(playlistId, videoId){ return api('POST','playlistItems?part=snippet',{snippet:{playlistId, resourceId:{kind:'youtube#video', videoId}}}); }
-  async function setThumbnail(videoId, jpeg){ return api('POST', UP+'thumbnails/set?videoId='+encodeURIComponent(videoId), jpeg, true); }
+  async function setThumbnail(videoId, jpeg){   // 썸네일: uploadType=media + image/jpeg로 그대로 보냄. 올린 직전이라 처리 중이면 잠깐 뒤 한 번 더
+    if(!fresh()) throw Object.assign(new Error('로그인이 만료됐어요.'), {code:'auth'});
+    const body=new Blob([jpeg], {type:'image/jpeg'});
+    for(let k=0;k<3;k++){
+      const r=await fetch(UP+'thumbnails/set?uploadType=media&videoId='+encodeURIComponent(videoId), {method:'POST', headers:{Authorization:'Bearer '+token, 'Content-Type':'image/jpeg'}, body});
+      if(r.ok) return r.json().catch(()=>({}));
+      let why=r.status; try{ const j=await r.json(); why=(j.error.errors&&j.error.errors[0].reason)||j.error.message; }catch(e){}
+      if(r.status===403) throw Object.assign(new Error(String(why)), {status:403, reason:why});
+      if(k===2) throw Object.assign(new Error(String(why)), {status:r.status, reason:why});
+      await new Promise(res=>setTimeout(res, 5000*(k+1)));
+    } }
 
   function put(url, blob, start, total, onp, probe){
     return new Promise(res=>{ const x=new XMLHttpRequest(); x.open('PUT', url);

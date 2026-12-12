@@ -636,7 +636,11 @@ async function runJob(j, up, save){
     catch(e){ notes.push(e.status===403 ? '썸네일 ✗ (채널 인증이 필요해요: 유튜브 스튜디오 → 설정 → 채널 → 기능 사용 자격)' : '썸네일 ✗ ('+e.message+')'); }
     if(j.playlist){ try{ await YT.addToPlaylist(j.playlist, res.id); notes.push('재생목록 ✓'); }catch(e){ notes.push('재생목록 ✗ ('+e.message+')'); } }
     jst(j,'fin', notes.some(n=>n.includes('✗'))?'bad':'ok', notes.join(' · ')||'끝');
-    j.box.querySelector('[data-done]').innerHTML=`<div class="done-box"><b>올렸어요!</b> ${j.privacy==='private'?'지금은 <b>비공개</b>예요. 확인하고 공개로 바꿔 주세요.':''}<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn primary" target="_blank" href="https://studio.youtube.com/video/${encodeURIComponent(res.id)}/edit">유튜브 스튜디오에서 보기</a><a class="btn" target="_blank" href="https://youtu.be/${encodeURIComponent(res.id)}">영상 주소 열기</a></div></div>`;
+    j.box.querySelector('[data-done]').innerHTML=`<div class="done-box"><b>올렸어요!</b> ${j.privacy==='private'?'지금은 <b>비공개</b>예요. 확인하고 공개로 바꿔 주세요.':''}<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn primary" target="_blank" href="https://studio.youtube.com/video/${encodeURIComponent(res.id)}/edit">유튜브 스튜디오에서 보기</a><a class="btn" target="_blank" href="https://youtu.be/${encodeURIComponent(res.id)}">영상 주소 열기</a>${j.thumb && notes.some(n=>n.startsWith('썸네일 ✗')) ? '<button class="btn" data-rethumb>썸네일 다시 넣기</button>' : ''}</div></div>`;
+    const rt=j.box.querySelector('[data-rethumb]');
+    if(rt) rt.onclick=async()=>{ rt.disabled=true; rt.textContent='넣는 중…';
+      try{ if(!YT.signedIn) await doSignIn(); await YT.setThumbnail(res.id, await GEN.win.canvasToJpeg(gq(j.thumb))); rt.textContent='썸네일 넣었어요 ✓'; jst(j,'fin','ok',notes.map(n=>n.startsWith('썸네일 ✗')?'썸네일 ✓':n).join(' · ')); }
+      catch(e){ rt.disabled=false; rt.textContent='썸네일 다시 넣기'; jst(j,'fin','bad', e.status===403 ? '썸네일 ✗ (채널 인증이 필요해요: 유튜브 스튜디오 → 설정 → 채널 → 기능 사용 자격)' : '썸네일 ✗ ('+e.message+')'); } };
   }catch(e){ console.warn(e);
     ['make','up','fin'].forEach(k=>{ if(j.box.querySelector(`[data-st="${k}"]`).classList.contains('run')) jst(j,k,'bad'); });
     msg.className='msg bad'; msg.textContent = e.message==='stop' ? '멈췄어요. "영상 만들고 올리기"를 다시 누르면 처음부터 다시 해요.' : '문제가 생겼어요: '+(e.message||e);
