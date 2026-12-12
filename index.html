@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="96Lab">
+<title>진주갈릴리교회 영상 도우미</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#f6f2ec; --card:#fff; --ink:#2b2420; --sub:#7a6f66; --line:#e6ddd2; --brand:#86530B; --brand2:#a8691a; --soft:#f3e9dc;
+         --ok:#2f8a57; --warn:#b5651d; --bad:#b23b3b; --radius:14px; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:16px;line-height:1.55}
+  button,input,select,textarea{font:inherit;color:inherit}
+  header{display:flex;align-items:center;gap:14px;padding:14px 24px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  header h1{font-size:19px;margin:0;font-weight:800;letter-spacing:-.3px}
+  header h1 span{color:var(--brand)}
+  header .sp{flex:1}
+  .link{background:none;border:0;color:var(--sub);cursor:pointer;padding:6px 8px;border-radius:8px;font-size:14.5px}
+  .link:hover{background:var(--soft);color:var(--ink)}
+  .steps{display:flex;gap:8px;max-width:1080px;margin:22px auto 0;padding:0 20px}
+  .step{flex:1;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid var(--line);color:var(--sub);cursor:pointer;text-align:left}
+  .step b{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--brand);font-weight:800;flex:none}
+  .step.on{border-color:var(--brand);color:var(--ink);box-shadow:0 0 0 3px rgba(134,83,11,.12)}
+  .step.on b{background:var(--brand);color:#fff}
+  .step.done b{background:var(--ok);color:#fff}
+  .step:disabled{cursor:default;opacity:.55}
+  main{max-width:1080px;margin:16px auto 60px;padding:0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px;margin-bottom:16px}
+  .card h2{margin:0 0 4px;font-size:21px;letter-spacing:-.3px}
+  .card h3{margin:0 0 8px;font-size:17px}
+  .lead{color:var(--sub);margin:0 0 18px}
+  .drop{border:2px dashed #d6c6b2;border-radius:var(--radius);padding:34px 20px;text-align:center;background:#fffcf8;transition:.15s}
+  .drop.drag{border-color:var(--brand);background:var(--soft)}
+  .drop p{margin:6px 0 14px;color:var(--sub)}
+  .btn{border:1px solid #d9cbb9;background:#fff;border-radius:10px;padding:10px 18px;cursor:pointer;font-weight:500}
+  .btn:hover{background:var(--soft)}
+  a.btn{text-decoration:none;display:inline-block;color:inherit} a.btn.primary{color:#fff}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+  .btn.primary:hover{background:var(--brand2)}
+  .btn.big{padding:15px 28px;font-size:18px;border-radius:12px}
+  .btn.small{padding:6px 12px;font-size:14px;border-radius:8px}
+  .btn:disabled{opacity:.45;cursor:default}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+  .row3{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:14px 18px}
+  .field label{display:block;font-weight:700;font-size:14.5px;margin-bottom:5px}
+  .field .help{font-size:13.5px;color:var(--sub);margin:-2px 0 6px}
+  input[type=text],input[type=date],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1px solid #d9cbb9;border-radius:10px;background:#fff}
+  input:focus,select:focus,textarea:focus{outline:2px solid rgba(134,83,11,.35);border-color:var(--brand)}
+  textarea{resize:vertical;min-height:64px}
+  .actions{display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:20px;flex-wrap:wrap}
+  .actions .note{margin-right:auto;color:var(--sub);font-size:14px}
+  .msg{margin-top:12px;font-size:15px;min-height:22px}
+  .msg.ok{color:var(--ok)} .msg.warn{color:var(--warn)} .msg.bad{color:var(--bad)}
+  .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:6px}
+  .thumbs figure{margin:0} .thumbs img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#eee}
+  .thumbs figcaption{font-size:13.5px;color:var(--sub);margin-top:4px}
+  .choices{display:flex;gap:10px;flex-wrap:wrap}
+  .choice{display:flex;align-items:center;gap:8px;padding:10px 16px;border:1px solid #d9cbb9;border-radius:10px;cursor:pointer;background:#fff}
+  .choice:has(input:checked){border-color:var(--brand);background:var(--soft);font-weight:700}
+  .choice input{accent-color:var(--brand);width:18px;height:18px}
+  .bar{height:12px;background:#efe6da;border-radius:6px;overflow:hidden;margin:8px 0 4px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand),#c98a2e);transition:width .3s}
+  .bar.ok i{background:var(--ok)}
+  .stage{display:flex;align-items:center;gap:10px;padding:8px 0;color:var(--sub)}
+  .stage .dot{width:22px;height:22px;border-radius:50%;border:2px solid #d6c6b2;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .stage.run{color:var(--ink);font-weight:700} .stage.run .dot{border-color:var(--brand);border-top-color:transparent;animation:spin 1s linear infinite}
+  .stage.ok{color:var(--ink)} .stage.ok .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+  .stage.bad .dot{background:var(--bad);border-color:var(--bad);color:#fff}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .review{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
+  video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px}
+  .edge{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fffcf8}
+  .edge .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .edge .tc{font-variant-numeric:tabular-nums;font-weight:800;font-size:18px;color:var(--brand)}
+  .edge .said{font-size:14px;color:var(--sub);margin-top:6px}
+  .nudge{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .pill{display:inline-block;padding:3px 10px;border-radius:20px;background:var(--soft);color:var(--brand);font-size:13px;font-weight:700}
+  .pill.warn{background:#fbe8d6;color:var(--warn)}
+  .acct{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fffcf8;margin-bottom:16px;flex-wrap:wrap}
+  .job{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:12px}
+  .job .hd{display:flex;align-items:center;gap:10px}
+  .job .hd b{font-size:16.5px}
+  .done-box{background:#eef7f1;border:1px solid #cfe7d8;border-radius:12px;padding:16px 18px;margin-top:14px}
+  .hidden{display:none!important}
+  dialog{border:0;border-radius:16px;padding:0;max-width:760px;width:calc(100% - 32px);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog::backdrop{background:rgba(40,30,20,.45)}
+  .dlg{padding:24px 26px;max-height:85vh;overflow:auto}
+  .dlg ol{padding-left:20px;margin:6px 0 0} .dlg li{margin:5px 0}
+  details.box{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0;background:#fffcf8}
+  details.box summary{cursor:pointer;font-weight:700}
+  code{background:var(--soft);padding:1px 6px;border-radius:5px;font-size:14px;word-break:break-all}
+  .slots{display:grid;grid-template-columns:1fr 1.7fr;gap:14px}
+  .slot{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+  .slot .ic{font-size:34px} .slot b{display:block;margin:2px 0} .slot .st{color:var(--sub);font-size:14px;margin:2px 0 10px;word-break:break-all}
+  .slot.ok{border-color:var(--ok);background:#f3faf6} .slot.ok .st{color:var(--ok);font-weight:700}
+  .vrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;text-align:left}
+  .modes{display:flex;gap:4px;flex:none} .mode{border:1px solid #d9cbb9;background:#fff;border-radius:8px;padding:5px 10px;font-size:13.5px;cursor:pointer} .mode.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+  .vrow>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .vrow select{width:auto;padding:5px 8px;font-size:14px}
+  #gen{position:absolute;left:-12000px;top:0;width:1400px;height:900px;border:0}
+  @media (max-width:820px){ .row,.row3,.review,.thumbs,.slots{grid-template-columns:1fr} .steps{flex-wrap:wrap} .step{flex:1 1 45%} }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>진주갈릴리교회</span> 영상 도우미</h1>
+  <span class="sp"></span>
+  <button class="link" id="openAdv" title="예전 편집기(타임라인)로 직접 고치기">고급: 직접 편집</button>
+  <button class="link" id="openSet">⚙ 설정</button>
+</header>
+
+<nav class="steps" id="steps">
+  <button class="step on" data-s="1"><b>1</b>주보·영상 넣기</button>
+  <button class="step" data-s="2" disabled><b>2</b>검수</button>
+  <button class="step" data-s="3" disabled><b>3</b>만들고 올리기</button>
+</nav>
+
+<main>
+  <!-- ① 주보·영상 넣기 -->
+  <section id="s1">
+    <div class="card">
+      <h2>주보와 녹화 영상을 넣어 주세요</h2>
+      <p class="lead">둘 다 넣으면 바로 시작해요. 주보로 썸네일과 영상 첫 화면을 만들고, 영상에서 설교("…말씀 증거해 주시겠습니다" ~ "…기도합니다. 아멘")와 성가대 찬양 구간을 찾아요. 모두 이 컴퓨터 안에서만 돌아가요.</p>
+      <div class="drop" id="allDrop">
+        <div class="slots">
+          <div class="slot" id="bSlotBox"><div class="ic">📰</div><b>주보 사진</b><div class="st" id="bSlot">아직 없어요</div><button class="btn primary" id="bPick">주보 고르기</button></div>
+          <div class="slot" id="vSlotBox"><div class="ic">🎥</div><b>예배 녹화 영상 (mp4)</b><div class="st" id="vSlot">아직 없어요 · 성가대와 설교를 따로 녹화했으면 두 파일을 같이 넣으세요</div><div id="vList"></div><button class="btn primary" id="vPick">영상 고르기</button></div>
+        </div>
+        <p style="margin:14px 0 0">두 파일을 한꺼번에 여기로 끌어다 놓아도 돼요.</p>
+        <input type="file" id="bFile" accept="image/*" class="hidden">
+        <input type="file" id="vFile" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" multiple class="hidden">
+      </div>
+      <div class="row" style="margin-top:18px">
+        <div class="field"><label>몇 부 예배 녹화인가요?</label>
+          <div class="choices"><label class="choice"><input type="radio" name="part" value="1"> 1부</label><label class="choice"><input type="radio" name="part" value="2" checked> 2부</label></div></div>
+        <div class="field"><label>무엇을 만들까요?</label>
+          <div class="choices"><label class="choice"><input type="checkbox" id="mkSermon" checked> 설교 영상</label><label class="choice"><input type="checkbox" id="mkChoir" checked> 성가대 찬양 영상</label></div></div>
+      </div>
+      <details class="box" id="hintBox"><summary>더 빠르게 찾기 (선택)</summary>
+        <div class="field" style="margin-top:10px"><label for="hintMin">설교가 녹화 시작 후 대략 몇 분쯤 시작하나요?</label><p class="help">비워 두면 처음부터 들어요. 넣으면 그 2분 앞부터 들어서 훨씬 빨라요.</p><input type="number" id="hintMin" min="0" step="1" style="max-width:160px" placeholder="예: 35"></div>
+      </details>
+      <div id="anaBox" class="hidden" style="margin-top:18px">
+        <div class="stage" id="stOcr"><span class="dot"></span>주보 읽기 · 썸네일 만들기</div>
+        <div class="stage" id="stPeaks"><span class="dot"></span>소리 크기 살펴보기</div>
+        <div class="stage" id="stStart"><span class="dot"></span>설교 시작 찾기</div>
+        <div class="stage" id="stEnd"><span class="dot"></span>설교 끝("아멘") 찾기</div>
+        <div class="stage" id="stChoir"><span class="dot"></span>성가대 찬양 찾기</div>
+        <div class="bar"><i id="anaBar"></i></div>
+        <div class="msg" id="anaMsg"></div>
+        <div class="msg" id="bMsg"></div>
+        <div class="actions"><button class="btn" id="anaStop">멈추기</button><button class="btn primary big hidden" id="toReview">검수하러 가기 →</button></div>
+      </div>
+      <div class="actions"><span class="note" id="genState">썸네일 도구를 준비하는 중…</span></div>
+    </div>
+  </section>
+
+  <!-- ② 검수 -->
+  <section id="s2" class="hidden">
+    <div class="card" id="bForm">
+      <h2>주보 내용과 썸네일 <span class="pill" id="bState">직접 넣어도 돼요</span></h2>
+      <p class="lead" style="margin-bottom:14px">글자를 읽는 거라 틀린 글자가 있을 수 있어요. 고치면 썸네일·영상 첫 화면·유튜브 제목에 바로 반영돼요.</p>
+      <div class="row3">
+        <div class="field"><label for="fTitle">설교 제목</label><input type="text" id="fTitle"></div>
+        <div class="field"><label for="fVerse">성경 본문</label><input type="text" id="fVerse" placeholder="예: 합 3:17-19"></div>
+        <div class="field"><label for="fDate">예배 날짜</label><input type="date" id="fDate"></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <div class="field"><label for="fPreacher">설교자</label><select id="fPreacher"></select></div>
+        <div class="field"><label>&nbsp;</label><span class="help" id="pHelp" style="font-size:13.5px;color:var(--sub)">목록에 없는 분은 <a href="thumb.html" target="_blank">썸네일 생성기</a>의 '설교자 관리'에서 추가하세요.</span></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <div class="field"><label for="fSong1">1부 찬양 곡명</label><input type="text" id="fSong1"></div>
+        <div class="field"><label for="fChoir1">1부 성가대</label><input type="text" id="fChoir1"></div>
+        <div class="field"><label for="fSong2">2부 찬양 곡명</label><input type="text" id="fSong2"></div>
+        <div class="field"><label for="fChoir2">2부 성가대</label><input type="text" id="fChoir2"></div>
+      </div>
+      <div class="thumbs" style="margin-top:20px">
+        <figure><img id="tMain" alt=""><figcaption>설교 썸네일</figcaption></figure>
+        <figure><img id="tChoir1" alt=""><figcaption>1부 성가대 썸네일</figcaption></figure>
+        <figure><img id="tChoir2" alt=""><figcaption>2부 성가대 썸네일</figcaption></figure>
+      </div>
+    </div>
+    <div id="reviews"></div>
+    <div class="actions"><span class="note">주보 내용과 영상 시작·끝을 확인했으면 넘어가세요.</span><button class="btn primary big" id="to3">검수 끝: 만들고 올리기 →</button></div>
+  </section>
+
+  <!-- ③ 만들고 올리기 -->
+  <section id="s3" class="hidden">
+    <div class="card">
+      <h2>영상을 만들고 유튜브에 올려요</h2>
+      <p class="lead">버튼을 한 번 누르면 끝까지 알아서 해요. 다 끝날 때까지 이 창은 닫지 말고 컴퓨터도 켜 두세요.</p>
+      <div class="acct" id="acct">
+        <span style="font-size:26px">▶️</span>
+        <div style="flex:1;min-width:200px"><b id="acctName">유튜브 계정에 로그인해 주세요</b><div class="help" id="acctHelp" style="color:var(--sub);font-size:14px">교회 유튜브 채널을 관리하는 구글 계정으로 로그인하세요.</div></div>
+        <button class="btn primary" id="signIn">구글 계정으로 로그인</button>
+      </div>
+      <div class="choices" style="margin-bottom:8px">
+        <label class="choice"><input type="checkbox" id="optUpload" checked> 유튜브에 올리기</label>
+        <label class="choice"><input type="checkbox" id="optThumb" checked> 썸네일 파일 받기</label>
+        <label class="choice"><input type="checkbox" id="optSave"> 영상 파일도 이 컴퓨터에 받기</label>
+      </div>
+      <div class="actions" style="justify-content:flex-start"><button class="btn primary big" id="go">영상 만들고 올리기</button><button class="btn hidden" id="stopAll">멈추기</button></div>
+      <div id="jobs"></div>
+    </div>
+  </section>
+</main>
+
+<footer style="text-align:center;color:var(--sub);font-size:13px;padding:0 20px 28px">진주갈릴리교회 영상 도우미 · 만든 곳 <b>96Lab</b></footer>
+
+<dialog id="dlgSet"><div class="dlg">
+  <h2 style="margin-top:0">설정</h2>
+  <div class="row">
+    <div class="field"><label for="sIntro">첫 화면(제목) 길이 (초)</label><input type="number" id="sIntro" min="2" max="15" step="0.5"></div>
+    <div class="field"><label for="sXf">첫 화면 → 영상 넘어가기 (초)</label><input type="number" id="sXf" min="0" max="3" step="0.5"></div>
+    <div class="field"><label for="sEnd">끝 페이드아웃 (초)</label><input type="number" id="sEnd" min="0" max="8" step="0.5"></div>
+    <div class="field"><label for="sQual">화질</label><select id="sQual"><option value="5000000">보통 (파일 작고 빨리 올라감)</option><option value="8000000">좋게 (유튜브 권장)</option></select></div>
+    <div class="field"><label for="sFps">초당 프레임</label><select id="sFps"><option value="source">원본과 같게 (부드러움 · 추천)</option><option value="30">30으로 고정 (파일 작음)</option></select></div>
+    <div class="field"><label for="sAsr">말 알아듣기</label><select id="sAsr"><option value="small">정확하게 (처음 한 번 250MB 받음)</option><option value="base">빠르게 (80MB)</option></select></div>
+    <div class="field"><label for="sPrivacy">유튜브 공개 범위 기본값</label><select id="sPrivacy"><option value="private">비공개 (확인 후 공개)</option><option value="unlisted">일부 공개 (링크만)</option><option value="public">공개</option></select></div>
+  </div>
+  <div class="field" style="margin-top:14px"><label for="sDescS">설교 영상 설명 (자동으로 채워짐)</label><p class="help">{제목} {본문} {설교자} {날짜} 자리에 이번 주 내용이 들어가요.</p><textarea id="sDescS" rows="4"></textarea></div>
+  <div class="field" style="margin-top:10px"><label for="sDescC">성가대 영상 설명</label><p class="help">{곡명} {성가대} {날짜}</p><textarea id="sDescC" rows="3"></textarea></div>
+  <details class="box" id="setupBox"><summary>처음 한 번만: 유튜브 연결 준비 (관리자용, 15분)</summary>
+    <p style="margin:10px 0 4px"><b>① 이 도우미를 인터넷 주소로 올리기</b> (구글 로그인은 인터넷 주소에서만 돼요 · GitHub Pages 무료)</p>
+    <ol>
+      <li><b>github.com</b>에 로그인 → 오른쪽 위 <b>+ → New repository</b> → 이름(예: <code>church-video</code>), <b>Public</b> → Create</li>
+      <li><b>uploading an existing file</b> 누르고 이 폴더 안의 파일·폴더를 <b>전부</b> 끌어다 놓기 → Commit changes</li>
+      <li><b>Settings → Pages</b> → Branch를 <b>main</b> / <b>(root)</b>로 → Save. 1~2분 뒤 <code>https://아이디.github.io/church-video/</code> 주소가 생겨요.</li>
+      <li>방송실 컴퓨터 크롬에서 이 주소를 열고 <b>북마크</b>해 두세요.</li>
+    </ol>
+    <p style="margin:14px 0 4px"><b>② 구글 클라이언트 ID 만들기</b> (교회 유튜브 채널 계정으로)</p>
+    <ol>
+      <li><b>console.cloud.google.com</b> → 새 프로젝트 만들기</li>
+      <li>API 및 서비스 → 라이브러리 → <b>YouTube Data API v3</b> → 사용</li>
+      <li>OAuth 동의 화면 → 외부 → 앱 이름·이메일만 넣고 저장 → <b>대상(테스트 사용자)</b>에 교회 구글 계정 추가</li>
+      <li>사용자 인증 정보 → <b>OAuth 클라이언트 ID</b> → 유형 <b>웹 애플리케이션</b> → <b>승인된 자바스크립트 원본</b>에 <code id="myOrigin"></code> 넣기 → 만들기</li>
+      <li>나온 <b>클라이언트 ID</b>를 아래 칸에 붙여 넣기. (모든 컴퓨터에 자동으로 쓰이게 하려면 <code>config.js</code> 파일에도 넣어 다시 올리세요)</li>
+    </ol>
+    <p class="help" style="color:var(--sub);font-size:13.5px;margin-top:8px">로그인할 때 "Google에서 확인하지 않은 앱" 화면이 나오면 <b>계속</b>(또는 고급 → 이동)을 누르면 돼요. 교회가 직접 만든 앱이라 그래요.</p>
+  </details>
+  <div class="field"><label for="sClient">구글 클라이언트 ID</label><input type="text" id="sClient" placeholder="1234-abcd.apps.googleusercontent.com"></div>
+  <div class="actions"><button class="btn primary" id="setClose">저장하고 닫기</button></div>
+</div></dialog>
+
+<iframe id="gen" src="thumb.html" title="썸네일 생성기" aria-hidden="true" tabindex="-1"></iframe>
+
+<script src="config.js"></script>
+<script src="mp4box.js"></script>
+<script src="engine.js"></script>
+<script src="encode.js"></script>
+<script src="youtube.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LS={ get(k,d){ try{ const v=localStorage.getItem('gcw_'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem('gcw_'+k, JSON.stringify(v)); }catch(e){} } };
+const DEF={ intro:5, xf:1, end:2, qual:'5000000', fps:'source', asr:'small', privacy:'private',
+  descS:'{날짜} 진주갈릴리교회 주일예배\n\n설교: {제목}\n본문: {본문}\n설교자: {설교자}',
+  descC:'{날짜} 진주갈릴리교회 주일예배 찬양\n\n{성가대}성가대 \'{곡명}\'' };
+const SET=Object.assign({}, DEF, LS.get('set',{}));
+const clientId=()=> (SET.client||'').trim() || (window.CONFIG && CONFIG.GOOGLE_CLIENT_ID) || '';
+
+/* ---------- 단계 이동 ---------- */
+let STEP=1, maxStep=1, BUSY=false;
+function go(n){ STEP=n; maxStep=Math.max(maxStep,n);
+  [1,2,3].forEach(i=>{ $('s'+i).classList.toggle('hidden', i!==n); const b=document.querySelector(`.step[data-s="${i}"]`); b.classList.toggle('on', i===n); b.classList.toggle('done', i<maxStep && i!==n); b.disabled = i>maxStep || (BUSY && i!==n); });
+  window.scrollTo({top:0, behavior:'smooth'}); }
+document.querySelectorAll('.step').forEach(b=>b.onclick=()=>{ const n=+b.dataset.s; if(n<=maxStep && !BUSY){ if(n===3) renderJobs(); go(n); } });
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- ① 썸네일 생성기 (숨긴 창에서 그대로 돌림) ---------- */
+const GEN={ win:null, doc:null, ready:false, failed:false };
+const gq=id=>GEN.doc && GEN.doc.getElementById(id);
+const FIELDS=[['fTitle','title'],['fVerse','verse'],['fDate','date'],['fPreacher','preacherSel'],['fSong1','song1'],['fChoir1','choir1'],['fSong2','song2'],['fChoir2','choir2']];
+function genSet(gid, v){ const el=gq(gid); if(!el) return; el.value=v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }
+function pullFromGen(){
+  const ps=gq('preacherSel'), my=$('fPreacher'); my.innerHTML='';
+  [...ps.options].forEach(o=>{ const n=document.createElement('option'); n.value=o.value; n.textContent=o.textContent; my.appendChild(n); });
+  FIELDS.forEach(([mine,gid])=>{ $(mine).value=gq(gid).value; });
+  refreshThumbs(); }
+let thT=0;
+function refreshThumbs(){ clearTimeout(thT); thT=setTimeout(()=>{ if(!GEN.ready) return;
+  [['tMain','cvMain'],['tChoir1','cvChoir1'],['tChoir2','cvChoir2']].forEach(([img,cv])=>{ try{ $(img).src=gq(cv).toDataURL('image/jpeg',0.75); }catch(e){} }); }, 250); }
+FIELDS.forEach(([mine,gid])=>{ const ev=$(mine).tagName==='SELECT'?'change':'input'; $(mine).addEventListener(ev,()=>{ if(!GEN.ready) return; genSet(gid,$(mine).value); refreshThumbs(); updateJobsText(); }); });
+async function genWait(){
+  const f=$('gen');
+  for(let i=0;i<600;i++){ try{ const w=f.contentWindow, d=f.contentDocument; if(w && d && w.readBulletin && d.getElementById('ytMain') && d.getElementById('ytMain').textContent){ GEN.win=w; GEN.doc=d; break; } }catch(e){} await new Promise(r=>setTimeout(r,100)); }
+  if(!GEN.win){ GEN.failed=true; $('genState').textContent = location.protocol==='file:' ? '' : '썸네일 도구를 불러오지 못했어요. 새로고침해 주세요.'; return; }
+  try{ GEN.win.setCur('main'); }catch(e){}
+  await new Promise(r=>setTimeout(r,1600));           // 글꼴이 다 들어간 뒤 다시 그려짐
+  GEN.ready=true; pullFromGen(); $('genState').textContent='';
+}
+genWait();
+async function readBulletin(file){
+  const m=$('bMsg'); m.className='msg';
+  const poll=setInterval(()=>{ const t=gq('bulletinMsg'); if(t && t.textContent) m.textContent='주보: '+t.textContent.replace(/다 채웠어요.*$/,'다 읽었어요.'); }, 300);
+  try{ await GEN.win.readBulletin(file); }finally{ clearInterval(poll); }
+  pullFromGen();
+  // 칸타타 준비 등으로 두 성가대가 같은 곡을 하면 주보에 곡명이 한 줄만 있음 → 비어 있는 쪽에 같은 곡명을 넣음
+  let same='';
+  if(!$('fSong2').value.trim() && $('fSong1').value.trim()){ $('fSong2').value=$('fSong1').value; genSet('song2',$('fSong2').value); same='1부·2부 같은 곡'; }
+  else if(!$('fSong1').value.trim() && $('fSong2').value.trim()){ $('fSong1').value=$('fSong2').value; genSet('song1',$('fSong1').value); same='1부·2부 같은 곡'; }
+  if(same) refreshThumbs();
+  const miss=[]; if(!$('fTitle').value) miss.push('설교 제목'); if(!$('fVerse').value) miss.push('성경 본문'); if(!$('fPreacher').value) miss.push('설교자'); if(!$('fSong1').value) miss.push('1부 곡명'); if(!$('fSong2').value) miss.push('2부 곡명');
+  if(miss.length){ m.className='msg warn'; m.textContent='주보에서 못 읽은 칸이 있어요: '+miss.join(', ')+' — 검수 화면에서 직접 넣어 주세요.'; $('bState').textContent='확인 필요: '+miss.join(', '); $('bState').className='pill warn'; }
+  else { m.className='msg ok'; m.textContent='주보를 다 읽었어요.'+(same?' 찬양 곡명이 하나라서 1부·2부에 같은 곡으로 넣었어요.':''); $('bState').textContent='주보에서 읽음'+(same?' · '+same:''); $('bState').className='pill'; }
+  return miss;
+}
+function dropZone(el, fn){ ['dragenter','dragover'].forEach(ev=>el.addEventListener(ev,e=>{ e.preventDefault(); el.classList.add('drag'); }));
+  ['dragleave','drop'].forEach(ev=>el.addEventListener(ev,e=>{ e.preventDefault(); el.classList.remove('drag'); }));
+  el.addEventListener('drop',e=>fn([...e.dataTransfer.files])); }
+function dl(blob, name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 120000); }
+
+/* ---------- ① 주보·영상 넣기 → 한 번에 분석 ---------- */
+const HEARD={};   // 파일별로 Whisper가 들은 문장 (시각 → 문장)
+window.onHeard=(s,segs)=>{ const m=HEARD[s.id]||(HEARD[s.id]=new Map()); segs.forEach(g=>m.set(g.s,g)); };
+let RECS=[], BFILE=null, R={};      // RECS: 넣은 녹화 파일들 [{s, url, role:'both'|'sermon'|'choir', auto}]
+const part=()=>+document.querySelector('input[name=part]:checked').value;
+const isImg=f=>/^image\//.test(f.type)||/\.(png|jpe?g)$/i.test(f.name), isVid=f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|mkv)$/i.test(f.name);
+function stage(id, st, txt){ const el=$(id); el.className='stage '+(st||''); el.querySelector('.dot').textContent= st==='ok'?'✓':st==='bad'?'!':''; if(txt!=null) el.lastChild.textContent=txt; }
+function setSlot(k, ok, txt){ $(k+'Slot').textContent=txt; $(k+'SlotBox').classList.toggle('ok', ok); }
+window.onWfStatus=(s,t)=>{ const n=parseInt(t,10); if(!isNaN(n)) $('anaMsg').textContent=`소리 크기 살펴보는 중 ${n}%`; };
+let RESTART=false;
+async function takeFiles(files){ if(RUNNING) return; const b=files.find(isImg), vs=files.filter(isVid);
+  if(b){ BFILE=b; setSlot('b',true,b.name); }
+  let added=0; for(const v of vs) if(await addVideo(v)) added++;
+  if(b || added){ if(BUSY){ RESTART=true; asrStop=true; } else maybeStart(); } }
+async function addVideo(file){
+  if(/\.mkv$/i.test(file.name)){ setSlot('v',false,'mkv는 크롬이 못 읽어요. OBS 설정 → 출력 → 녹화 형식을 mp4로 바꿔 주세요.'); return false; }
+  if(RECS.some(r=>r.s.file.name===file.name && r.s.file.size===file.size)) return false;
+  const dur=await new Promise(res=>{ const v=document.createElement('video'); v.preload='metadata'; v.onloadedmetadata=()=>res(v.duration); v.onerror=()=>res(0); v.src=URL.createObjectURL(file); });
+  if(!dur){ setSlot('v',false,file.name+': 열 수 없어요. mp4 파일인지 확인해 주세요.'); return false; }
+  if(RECS.length>=3) RECS.shift();
+  const s={id:'rec'+Math.random().toString(36).slice(2,8), name:file.name, file, dur, peaks:null, kind:'video'}; SRC.push(s);
+  RECS.push({s, url:URL.createObjectURL(file), role:'both', auto:true}); autoRoles(); renderVList(); return true;
+}
+function autoRoles(){ if(RECS.some(r=>!r.auto)) return;           // 직접 고른 게 있으면 그대로
+  if(RECS.length===1){ RECS[0].role='both'; return; }
+  const L=RECS.slice().sort((a,b)=>b.s.dur-a.s.dur); L.forEach((r,i)=>r.role= i===0?'sermon':'choir'); }   // 긴 파일 = 설교, 짧은 파일 = 성가대
+const ROLE={sermon:'설교 편집', choir:'성가대 편집', both:'둘 다 (한 파일)'};
+function renderVList(){ const box=$('vList'); box.innerHTML='';
+  setSlot('v', RECS.length>0, RECS.length ? (RECS.length===1?'한 파일에서 성가대와 설교를 같이 찾아요':'긴 파일은 설교, 짧은 파일은 성가대로 나눴어요. 틀리면 바꿔 주세요') : '아직 없어요 · 성가대와 설교를 따로 녹화했으면 두 파일을 같이 넣으세요');
+  RECS.forEach(r=>{ const d=document.createElement('div'); d.className='vrow';
+    d.innerHTML=`<span title="${esc(r.s.name)}">🎞 ${esc(r.s.name)} · ${fmt(r.s.dur,false)}</span><span class="modes">${Object.entries(ROLE).map(([k,v])=>`<button class="mode${r.role===k?' on':''}" data-role="${k}">${v}</button>`).join('')}</span><button class="btn small" data-x title="빼기">✕</button>`;
+    d.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{ if(RUNNING||r.role===b.dataset.role) return; r.role=b.dataset.role; RECS.forEach(x=>x.auto=false); renderVList(); if(BUSY){ RESTART=true; asrStop=true; } else maybeStart(); });
+    d.querySelector('[data-x]').onclick=()=>{ if(BUSY) return; RECS=RECS.filter(x=>x!==r); autoRoles(); renderVList(); };
+    box.appendChild(d); }); }
+const sermonRec=()=>RECS.find(r=>r.role==='sermon')||RECS.find(r=>r.role==='both');
+const choirRec=()=>RECS.find(r=>r.role==='choir')||RECS.find(r=>r.role==='both');
+function maybeStart(){
+  if(BUSY) return; $('anaBox').classList.remove('hidden');
+  if(!BFILE || !RECS.length){ $('anaMsg').className='msg'; $('anaMsg').textContent = !BFILE ? '주보 사진도 넣어 주세요. 넣으면 바로 시작해요.' : '녹화 영상도 넣어 주세요. 넣으면 바로 시작해요.'; return; }
+  analyse();
+}
+async function analyse(){
+  BUSY=true; asrStop=false; go(1);
+  $('toReview').classList.add('hidden'); $('anaStop').classList.remove('hidden'); 
+  RESTART=false; const m=$('anaMsg'); m.className='msg'; const bar=$('anaBar'); bar.style.width='2%';
+  const SR=sermonRec(), CR=choirRec(), wantS=$('mkSermon').checked && SR, wantC=$('mkChoir').checked && CR;
+  ['stOcr','stPeaks','stStart','stEnd','stChoir'].forEach(i=>stage(i,''));
+  stage('stStart','', wantS||(wantC&&CR.role==='both')?'설교 시작 찾기':'설교 시작 찾기 (안 함)'); stage('stEnd','', wantS?'설교 끝("아멘") 찾기':'설교 끝 찾기 (안 함)'); stage('stChoir','', wantC?'성가대 찬양 찾기':'성가대 찬양 찾기 (안 함)');
+  try{
+    if(!GEN.ready){ m.textContent='썸네일 도구를 준비하는 중…'; while(!GEN.ready && !GEN.failed) await wait(200); }
+    if(GEN.failed) throw new Error(location.protocol==='file:' ? 'FILE' : '썸네일 도구를 불러오지 못했어요. 새로고침해 주세요.');
+    // 주보 읽기와 소리 살펴보기를 동시에
+    const ocr=(async()=>{ stage('stOcr','run'); const miss=await readBulletin(BFILE); stage('stOcr', 'ok', miss.length?`주보 읽기 · 썸네일 만들기 (못 읽은 칸: ${miss.join(', ')})`:'주보 읽기 · 썸네일 만들기 끝'); })();
+    const pk=(async()=>{ stage('stPeaks','run'); for(const r of RECS) await ensurePeaks(r.s); stage('stPeaks', RECS.every(r=>r.s.peaks)?'ok':'bad'); })();
+    await Promise.all([ocr, pk]); bar.style.width='15%';
+    R={start:null, end:null, choir:null};
+    const needS = wantS || (wantC && CR.role==='both');        // 한 파일이면 성가대도 설교 시작을 기준으로 찾음
+    if(needS){ const s=SR.s;
+      const hint=parseFloat($('hintMin').value); const from=SR.role==='both' && isFinite(hint)&&hint>0 ? Math.max(0,hint*60-120) : 0;
+      const verse=(GEN.win.introInfo('intro3')||{}).verse || $('fVerse').value;
+      stage('stStart','run'); let phase='start';
+      const say=t=>{ m.textContent=t; const mm=t.match(/(\d\d:\d\d:\d\d) \/ (\d\d:\d\d:\d\d)/); if(mm){ const sec=x=>x.split(':').reduce((a,b)=>a*60+ +b,0); const k=sec(mm[1])/Math.max(1,sec(mm[2]));
+          if(/끝점/.test(t)){ if(phase==='start'){ phase='end'; stage('stStart','ok'); stage('stEnd','run'); } bar.style.width=(55+40*k)+'%'; } else bar.style.width=(15+40*k)+'%'; } };
+      const r=await findSermon({src:s.id, in:from, out:s.dur}, {verse, title:$('fTitle').value, model:SET.asr, from}, say);
+      R.start=r.start; R.end=r.end;
+      if(!R.start && SR.role==='sermon') R.start={t:0, seg:{t:''}, guess:true};          // 설교만 따로 녹화한 파일: 못 찾으면 녹화 시작부터
+      stage('stStart', R.start?'ok':'bad', R.start?`설교 시작 ${fmt(R.start.t,false)}${R.start.guess?' (녹화 시작부터 · 확인해 주세요)':''}`:'설교 시작을 못 찾았어요 (검수 화면에서 직접 정해요)');
+      stage('stEnd', wantS ? (R.end?'ok':'bad') : '', wantS ? (R.end?`설교 끝 ${fmt(R.end.t,false)}`:'설교 끝을 못 찾았어요 (검수 화면에서 직접 정해요)') : null);
+    }
+    if(wantC){ stage('stChoir','run'); const s=CR.s;
+      let c = CR.role==='both' ? (R.start && !R.start.guess ? findChoir(s, R.start.t) : null)
+                               : (findChoir(s, s.dur+5) || {start:0, end:r3(s.dur), guess:true});   // 성가대만 따로 녹화한 파일: 마지막 곡 덩어리, 없으면 파일 전체
+      R.choir=c;
+      stage('stChoir', c?'ok':'bad', c?`성가대 찬양 ${fmt(c.start,false)} ~ ${fmt(c.end,false)}${c.guess?' (파일 전체 · 확인해 주세요)':''}`:'성가대 찬양을 못 찾았어요 (검수 화면에서 직접 정해요)'); }
+    bar.style.width='100%'; m.className='msg ok'; m.textContent='다 됐어요. 검수 화면으로 넘어가요.';
+  }catch(e){ console.warn(e);
+    m.className='msg bad';
+    m.textContent = e.message==='FILE' ? '파일을 더블클릭해서 열면 동작하지 않아요. 크롬 주소창에 http://localhost:8000 으로 열어 주세요 (맨 위 안내 참고).' : e.message==='stop' ? '멈췄어요. 검수 화면에서 직접 정하거나, 파일을 다시 넣으면 들은 부분은 건너뛰고 이어서 찾아요.'
+      : e.message==='load'||e.message==='model' ? '말 알아듣는 도구를 받지 못했어요. 인터넷 연결을 확인해 주세요. (검수 화면에서 직접 정할 수도 있어요)'
+      : '찾는 중에 문제가 생겼어요: '+(e.message||e)+' — 검수 화면에서 직접 정할 수 있어요.';
+    ['stOcr','stPeaks','stStart','stEnd','stChoir'].forEach(i=>{ if($(i).classList.contains('run')) stage(i,'bad'); });
+  }finally{ BUSY=false; $('anaStop').classList.add('hidden'); ['bPick','vPick'].forEach(i=>$(i).disabled=false); }
+  if(RESTART){ RESTART=false; m.className='msg'; m.textContent='새로 넣은 파일로 다시 찾아요…'; return analyse(); }   // 도중에 파일을 더 넣거나 모드를 바꾸면 다시 (이미 들은 부분은 기억해서 빨라요)
+  buildReviews(); maxStep=Math.max(maxStep,2); $('toReview').classList.remove('hidden');
+  if(m.classList.contains('ok')) setTimeout(()=>{ if(STEP===1 && !BUSY) go(2); }, 900); else go(1);
+}
+$('bPick').onclick=()=>$('bFile').click(); $('vPick').onclick=()=>$('vFile').click();
+$('bFile').onchange=e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) takeFiles(f); };
+$('vFile').onchange=e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) takeFiles(f); };
+dropZone($('allDrop'), takeFiles);
+$('anaStop').onclick=()=>{ asrStop=true; };
+$('toReview').onclick=()=>go(2);
+
+/* ---------- ② 검수 ---------- */
+let JOBS=[];
+function fillTpl(t, kind){ const P=GEN.win, pre=$('fPreacher').selectedOptions[0];
+  const d=$('fDate').value.split('-'); const date=d.length===3?`${+d[0]}년 ${+d[1]}월 ${+d[2]}일`:'';
+  const n=part(); const map={'{제목}':$('fTitle').value.trim(), '{본문}':((P.introInfo('intro3')||{}).verse||$('fVerse').value), '{설교자}':pre&&pre.value&&pre.value!=='__none'?pre.textContent:'', '{날짜}':date,
+    '{곡명}':$('fSong'+n).value.trim(), '{성가대}':$('fChoir'+n).value.trim().replace(/성가대$/,'')};
+  return t.replace(/\{[^}]+\}/g, k=>map[k]??k); }
+function buildReviews(){
+  if(!RECS.length) return; const n=part(); const SR=sermonRec(), CR=choirRec(); const old=Object.fromEntries(JOBS.map(j=>[j.kind,j]));
+  JOBS=[];
+  if($('mkSermon').checked && SR) JOBS.push(Object.assign({kind:'sermon', rec:SR, label:'설교 영상', intro:'cvPpt3', thumb:'cvMain', thumbName:'main',
+      A:R.start?R.start.t:null, B:R.end?R.end.t:null, saidA:R.start&&(R.start.guess?'(못 찾아서 녹화 시작부터 — 들어 보고 맞춰 주세요)':R.start.seg&&R.start.seg.t), saidB:R.end&&(R.end.ctx||R.end.seg&&R.end.seg.t),
+      title:gq('ytMain').textContent, desc:fillTpl(SET.descS,'sermon')}, old.sermon?{playlist:old.sermon.playlist, privacy:old.sermon.privacy, ...(old.sermon.touched&&old.sermon.rec===SR?{A:old.sermon.A,B:old.sermon.B,saidA:old.sermon.saidA,saidB:old.sermon.saidB,touched:true}:{}), ...(old.sermon.titleEdited?{title:old.sermon.title,titleEdited:true}:{}), ...(old.sermon.descEdited?{desc:old.sermon.desc,descEdited:true}:{})}:{}));
+  if($('mkChoir').checked && CR) JOBS.push(Object.assign({kind:'choir', rec:CR, label:`${n}부 성가대 찬양 영상`, intro:'cvPpt'+n, thumb:'cvChoir'+n, thumbName:'choir'+n,
+      A:R.choir?R.choir.start:null, B:R.choir?R.choir.end:null, saidA:R.choir&&R.choir.guess?'(파일 전체로 잡았어요 — 반주 시작에 맞춰 주세요)':'반주가 시작되는 곳', saidB:R.choir&&R.choir.guess?'(파일 끝 — 합창 끝에 맞춰 주세요)':'합창이 끝난 곳',
+      title:gq('ytChoir'+n).textContent, desc:fillTpl(SET.descC,'choir')}, old.choir?{playlist:old.choir.playlist, privacy:old.choir.privacy, ...(old.choir.touched&&old.choir.rec===CR?{A:old.choir.A,B:old.choir.B,saidA:old.choir.saidA,saidB:old.choir.saidB,touched:true}:{}), ...(old.choir.titleEdited?{title:old.choir.title,titleEdited:true}:{}), ...(old.choir.descEdited?{desc:old.choir.desc,descEdited:true}:{})}:{}));
+  JOBS.forEach(j=>{ if(j.playlist==null) j.playlist=LS.get('pl_'+j.kind,''); j.privacy=j.privacy||SET.privacy; });
+  const box=$('reviews'); box.innerHTML='';
+  JOBS.forEach((j,i)=>{
+    const el=document.createElement('div'); el.className='card'; el.innerHTML=`
+      <h2>${esc(j.label)} <span class="pill" data-len></span></h2>
+      <p class="lead">아래 버튼으로 시작과 끝을 들어 보세요. 조금 어긋나면 ±버튼으로 맞추거나, 영상을 원하는 곳에 두고 '지금 위치로'를 누르세요.</p>
+      <div class="review">
+        <div><video controls preload="metadata" src="${j.rec.url}"></video><div class="help" style="font-size:13px;color:var(--sub);margin-top:4px">${esc(j.rec.s.name)}</div>
+          <div class="thumbs" style="grid-template-columns:1fr 1fr;margin-top:12px"><figure><img data-intro><figcaption>영상 첫 화면 (${SET.intro}초, 소리 없음)</figcaption></figure><figure><img data-thumb><figcaption>유튜브 썸네일</figcaption></figure></div></div>
+        <div>
+          ${['A','B'].map(k=>`<div class="edge" data-edge="${k}"><div class="top"><b>${k==='A'?'시작':'끝'}</b><span class="tc" data-tc></span><span style="flex:1"></span><button class="btn small primary" data-hear>▶ ${k==='A'?'시작':'끝'} 부분 듣기</button></div>
+            <div class="said" data-said></div>
+            <div class="nudge"><button class="btn small" data-d="-5">−5초</button><button class="btn small" data-d="-1">−1초</button><button class="btn small" data-d="-0.2">−0.2</button><button class="btn small" data-d="0.2">+0.2</button><button class="btn small" data-d="1">+1초</button><button class="btn small" data-d="5">+5초</button><button class="btn small" data-here>지금 위치로</button></div></div>`).join('')}
+          <div class="field" style="margin-top:6px"><label>유튜브 제목</label><input type="text" data-title maxlength="100"></div>
+          <div class="field" style="margin-top:10px"><label>설명</label><textarea data-desc rows="4"></textarea></div>
+          <div class="row" style="margin-top:10px">
+            <div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option></select></div>
+            <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">4단계에서 로그인하면 고를 수 있어요</div></div>
+          </div>
+        </div>
+      </div>
+      <details class="box" data-heard><summary>들은 말 전체 보기 <span class="help" style="font-weight:400;color:var(--sub)" data-hn></span></summary>
+        <div style="display:flex;gap:8px;margin:10px 0"><input type="text" data-hq placeholder="말 찾기 (예: 증거, 아멘)"><button class="btn small" data-hc style="flex:none;white-space:nowrap">복사</button></div>
+        <div data-hl style="max-height:320px;overflow:auto;font-size:14px;line-height:1.7"></div>
+        <p class="help" style="font-size:13px;color:var(--sub)">줄을 누르면 영상이 그 위치로 가요. 시작·끝을 잘못 잡았을 때 이 내용을 복사해서 보내 주시면 규칙을 고칠 수 있어요.</p></details>`;
+    box.appendChild(el); j.el=el;
+    const v=el.querySelector('video'); j.video=v;
+    const show=()=>{ ['A','B'].forEach(k=>{ const e=el.querySelector(`[data-edge="${k}"]`), t=j[k];
+        e.querySelector('[data-tc]').textContent = t==null ? '아직 못 정했어요' : fmt(t);
+        e.querySelector('[data-hear]').disabled = t==null;
+        const said=k==='A'?j.saidA:j.saidB; e.querySelector('[data-said]').innerHTML = t==null ? `<span class="pill warn">직접 정해 주세요</span> 영상을 재생해서 ${k==='A'?'시작할':'끝낼'} 곳에 두고 '지금 위치로'를 누르세요.` : said ? `들린 말: "${esc(said)}"` : ''; });
+      const len = j.A!=null && j.B!=null ? j.B-j.A : null; const p=el.querySelector('[data-len]');
+      p.textContent = len==null ? '시작·끝 필요' : len<=0 ? '끝이 시작보다 앞이에요' : `길이 ${Math.floor(len/60)}분 ${Math.round(len%60)}초`; p.className='pill'+(len==null||len<=0?' warn':''); };
+    j.show=show; show();
+    const segs=()=>[...(HEARD[j.rec.s.id]||new Map()).values()].sort((a,b)=>a.s-b.s);
+    const hl=el.querySelector('[data-hl]'), hq=el.querySelector('[data-hq]');
+    const drawHeard=()=>{ const q=hq.value.trim().replace(/\s+/g,''); const L=segs(); el.querySelector('[data-hn]').textContent = L.length ? `(${L.length}문장)` : '(이 파일은 말 알아듣기를 하지 않았어요)';
+      hl.innerHTML=''; L.filter(g=>!q || g.t.replace(/\s+/g,'').includes(q)).forEach(g=>{ const a=document.createElement('div'); a.style.cursor='pointer';
+        const mark=(j.A!=null&&Math.abs(g.s-j.A)<3)||(j.B!=null&&Math.abs(g.e-j.B)<5); a.innerHTML=`<span style="color:var(--brand);font-variant-numeric:tabular-nums">${fmt(g.s,false)}</span> ${mark?'<b>':''}${esc(g.t)}${mark?'</b>':''}`;
+        a.onclick=()=>{ v.currentTime=Math.max(0,g.s-0.5); v.play(); }; hl.appendChild(a); }); };
+    el.querySelector('[data-heard]').addEventListener('toggle', drawHeard); hq.oninput=drawHeard;
+    el.querySelector('[data-hc]').onclick=async e=>{ const t=segs().map(g=>`${fmt(g.s,false)} ${g.t}`).join('\n'); try{ await navigator.clipboard.writeText(t); e.target.textContent='복사됨'; }catch(err){ e.target.textContent='복사 못 함'; } setTimeout(()=>e.target.textContent='복사',1500); };
+    let stopAt=null; v.addEventListener('timeupdate',()=>{ if(stopAt!=null && v.currentTime>=stopAt){ v.pause(); stopAt=null; } });
+    el.querySelectorAll('[data-edge]').forEach(e=>{ const k=e.dataset.edge;
+      e.querySelector('[data-hear]').onclick=()=>{ if(j[k]==null) return; if(k==='A'){ v.currentTime=Math.max(0,j.A-0.5); stopAt=j.A+10; } else { v.currentTime=Math.max(0,j.B-10); stopAt=j.B; } v.play(); };
+      e.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{ if(j[k]==null) j[k]=v.currentTime; j[k]=Math.max(0,Math.min(j.rec.s.dur, +(j[k]+ +b.dataset.d).toFixed(2))); j.touched=true; show(); v.currentTime = k==='A'? j.A : Math.max(0,j.B-0.1); });
+      e.querySelector('[data-here]').onclick=()=>{ j[k]=+v.currentTime.toFixed(2); j.touched=true; if(k==='A') j.saidA=''; else j.saidB=''; show(); }; });
+    const ti=el.querySelector('[data-title]'), de=el.querySelector('[data-desc]'), pr=el.querySelector('[data-priv]'), pl=el.querySelector('[data-pl]');
+    ti.value=j.title; de.value=j.desc; pr.value=j.privacy;
+    ti.oninput=()=>{ j.title=ti.value; j.titleEdited=true; }; de.oninput=()=>{ j.desc=de.value; j.descEdited=true; };
+    j.ti=ti; j.de=de; pr.onchange=()=>{ j.privacy=pr.value; };
+    pl.onchange=()=>{ j.playlist=pl.value; LS.set('pl_'+j.kind, pl.value); };
+    j.plSel=pl; fillPlaylists();
+    try{ el.querySelector('[data-intro]').src=gq(j.intro).toDataURL('image/jpeg',0.7); el.querySelector('[data-thumb]').src=gq(j.thumb).toDataURL('image/jpeg',0.7); }catch(e){}
+  });
+  if(!JOBS.length) box.innerHTML='<div class="card"><h2>만들 영상을 골라 주세요</h2><p class="lead">2단계에서 "설교 영상"이나 "성가대 찬양 영상"을 켜 주세요.</p></div>';
+}
+function updateJobsText(){ clearTimeout(updateJobsText.t); updateJobsText.t=setTimeout(()=>{ const n=part();
+  JOBS.forEach(j=>{ if(!j.el) return;
+    if(!j.titleEdited){ j.title=gq(j.kind==='sermon'?'ytMain':'ytChoir'+n).textContent; j.ti.value=j.title; }
+    if(!j.descEdited){ j.desc=fillTpl(j.kind==='sermon'?SET.descS:SET.descC); j.de.value=j.desc; }
+    try{ j.el.querySelector('[data-intro]').src=gq(j.intro).toDataURL('image/jpeg',0.7); j.el.querySelector('[data-thumb]').src=gq(j.thumb).toDataURL('image/jpeg',0.7); }catch(e){} }); }, 300); }
+$('to3').onclick=()=>{ const bad=JOBS.filter(j=>j.A==null||j.B==null||j.B-j.A<5);
+  if(!JOBS.length) return; if(bad.length){ alertIn(bad[0].el, '시작과 끝을 먼저 정해 주세요.'); return; } if(!$('fTitle').value.trim() && JOBS.some(j=>j.kind==='sermon')){ alertIn($('bForm'),'설교 제목을 넣어 주세요.'); return; } maxStep=Math.max(maxStep,3); go(3); renderJobs(); };
+function alertIn(el,t){ let m=el.querySelector('.msg.bad'); if(!m){ m=document.createElement('div'); m.className='msg bad'; el.appendChild(m); } m.textContent=t; el.scrollIntoView({behavior:'smooth', block:'center'}); }
+
+/* ---------- ④ 만들고 올리기 ---------- */
+let PLAYLISTS=null, CHANNEL=null;
+function fillPlaylists(){ JOBS.forEach(j=>{ if(!j.plSel) return; const sel=j.plSel, keep=j.playlist;
+  if(!PLAYLISTS){ return; } sel.innerHTML='<option value="">(넣지 않음)</option>'+PLAYLISTS.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
+  sel.value=PLAYLISTS.some(p=>p.id===keep)?keep:''; j.playlist=sel.value; const h=j.el.querySelector('[data-plhelp]'); if(h) h.textContent=''; }); }
+function acctShow(){ const ok=YT.signedIn;
+  $('acctName').textContent = ok ? (CHANNEL? `${CHANNEL.title} 채널로 로그인됐어요` : '로그인됐어요') : '유튜브 계정에 로그인해 주세요';
+  $('acctHelp').textContent = ok ? '' : clientId() ? '교회 유튜브 채널을 관리하는 구글 계정으로 로그인하세요.' : '처음 한 번 설정이 필요해요: 오른쪽 위 ⚙ 설정 → "유튜브 연결 준비"를 따라 해 주세요. (그 전에는 영상 파일 받기만 돼요)';
+  $('signIn').textContent = ok ? '다른 계정' : '구글 계정으로 로그인'; $('signIn').disabled=!clientId(); }
+async function doSignIn(){ try{ await YT.signIn(); CHANNEL=await YT.channel().catch(()=>null); PLAYLISTS=await YT.playlists().catch(()=>[]); fillPlaylists(); renderJobs(); }catch(e){ $('acctHelp').textContent=e.message; } acctShow(); }
+$('signIn').onclick=doSignIn;
+function renderJobs(){ acctShow(); const box=$('jobs'); if(RUNNING) return; box.innerHTML='';
+  JOBS.forEach(j=>{ const d=document.createElement('div'); d.className='job'; d.innerHTML=`<div class="hd"><b>${esc(j.label)}</b><span class="pill">${Math.floor((j.B-j.A)/60)}분 ${Math.round((j.B-j.A)%60)}초</span><span style="flex:1"></span><span class="help" style="color:var(--sub);font-size:14px">${esc(j.title)}</span></div>
+    <div class="stage" data-st="make"><span class="dot"></span>영상 만들기</div><div class="bar"><i data-bar="make"></i></div>
+    <div class="stage" data-st="up"><span class="dot"></span>유튜브에 올리기</div><div class="bar"><i data-bar="up"></i></div>
+    <div class="stage" data-st="fin"><span class="dot"></span>썸네일·재생목록 넣기</div>
+    <div class="msg" data-msg></div><div data-done></div>`; box.appendChild(d); j.box=d; }); }
+function jst(j,k,st,txt){ const e=j.box.querySelector(`[data-st="${k}"]`); e.className='stage '+(st||''); e.querySelector('.dot').textContent= st==='ok'?'✓':st==='bad'?'!':''; if(txt!=null) e.lastChild.textContent=txt; }
+let RUNNING=false; const RUN={stop:false};
+let wake=null;
+$('go').onclick=async()=>{
+  if(RUNNING) return; const up=$('optUpload').checked, save=$('optSave').checked, thumbs=$('optThumb').checked;
+  if(!up && !save && !thumbs){ $('jobs').innerHTML='<div class="msg warn">"유튜브에 올리기"나 "영상 파일 받기" 중 하나는 켜 주세요.</div>'; return; }
+  if(up && !YT.signedIn){ if(!clientId()){ acctShow(); return; } await doSignIn(); if(!YT.signedIn) return; }
+  renderJobs(); RUNNING=true; BUSY=true; RUN.stop=false; go(3); $('go').disabled=true; $('stopAll').classList.remove('hidden');
+  try{ wake=await navigator.wakeLock?.request('screen'); }catch(e){}
+  try{ if(thumbs){ for(const j of JOBS){ try{ dl(await GEN.win.canvasToJpeg(gq(j.thumb)), GEN.win.fileNameFor(j.thumbName)); }catch(e){} await wait(400); } }
+    for(const j of JOBS){ if(RUN.stop) break; if(up||save) await runJob(j, up, save); else jst(j,'make','','영상 만들기 (안 함 · 썸네일만 받았어요)'); } }
+  finally{ RUNNING=false; BUSY=false; $('go').disabled=false; $('stopAll').classList.add('hidden'); try{ wake&&wake.release(); }catch(e){} go(3); }
+};
+$('stopAll').onclick=()=>{ RUN.stop=true; };
+window.addEventListener('beforeunload',e=>{ if(RUNNING||BUSY){ e.preventDefault(); e.returnValue=''; } });
+async function runJob(j, up, save){
+  const msg=j.box.querySelector('[data-msg]'), bar=k=>j.box.querySelector(`[data-bar="${k}"]`);
+  try{
+    jst(j,'make','run');
+    const intro=await createImageBitmap(gq(j.intro));
+    const r=await Enc.make({file:j.rec.s.file, A:j.A, B:j.B, intro, introSec:+SET.intro, xfade:+SET.xf, endFade:+SET.end, bitrate:+SET.qual, fps:SET.fps, signal:RUN,
+      onProgress:(p,t)=>{ bar('make').style.width=(p*100).toFixed(1)+'%'; j.box.querySelector('[data-st="make"]').lastChild.textContent=t; }});
+    bar('make').parentElement.classList.add('ok'); jst(j,'make','ok',`영상 만들기 끝 (${(r.blob.size/1048576).toFixed(0)}MB · 초당 ${Math.round(r.fps*100)/100}프레임)`);
+    const fname=(GEN.win.introInfo(j.kind==='sermon'?'intro3':'intro'+part())||{}).out || j.kind;
+    if(save) dl(r.blob, fname+'.mp4');
+    if(!up){ jst(j,'up','',save?'유튜브에 올리기 (안 함 · 파일은 다운로드 폴더에 받았어요)':'유튜브에 올리기 (안 함)'); jst(j,'fin',''); return; }
+    jst(j,'up','run'); let state=null, res=null;
+    const meta={title:(j.title||'').replace(/[<>]/g,'').slice(0,100), description:(j.desc||'').replace(/[<>]/g,''), privacy:j.privacy};
+    while(!res){
+      try{ res=await YT.upload(r.blob, meta, p=>{ bar('up').style.width=(p*100).toFixed(1)+'%'; j.box.querySelector('[data-st="up"]').lastChild.textContent=`유튜브에 올리는 중 ${Math.floor(p*100)}%`; }, RUN, state); }
+      catch(e){ if(e.message==='stop') throw e; state=e.state||null;
+        if(e.code==='auth' || e.state){ jst(j,'up','bad', e.message); msg.innerHTML=`<button class="btn primary" data-resume>${e.code==='auth'?'다시 로그인하고 이어 올리기':'이어 올리기'}</button>`;
+          await new Promise(res2=>msg.querySelector('[data-resume]').onclick=async()=>{ if(e.code==='auth') await doSignIn(); res2(); }); msg.innerHTML=''; jst(j,'up','run'); continue; }
+        throw e; }
+    }
+    bar('up').parentElement.classList.add('ok'); jst(j,'up','ok','유튜브에 올리기 끝');
+    jst(j,'fin','run'); const notes=[];
+    try{ const jpg=await GEN.win.canvasToJpeg(gq(j.thumb)); await YT.setThumbnail(res.id, jpg); notes.push('썸네일 ✓'); }
+    catch(e){ notes.push(e.status===403 ? '썸네일 ✗ (채널 인증이 필요해요: 유튜브 스튜디오 → 설정 → 채널 → 기능 사용 자격)' : '썸네일 ✗ ('+e.message+')'); }
+    if(j.playlist){ try{ await YT.addToPlaylist(j.playlist, res.id); notes.push('재생목록 ✓'); }catch(e){ notes.push('재생목록 ✗ ('+e.message+')'); } }
+    jst(j,'fin', notes.some(n=>n.includes('✗'))?'bad':'ok', notes.join(' · ')||'끝');
+    j.box.querySelector('[data-done]').innerHTML=`<div class="done-box"><b>올렸어요!</b> ${j.privacy==='private'?'지금은 <b>비공개</b>예요. 확인하고 공개로 바꿔 주세요.':''}<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn primary" target="_blank" href="https://studio.youtube.com/video/${encodeURIComponent(res.id)}/edit">유튜브 스튜디오에서 보기</a><a class="btn" target="_blank" href="https://youtu.be/${encodeURIComponent(res.id)}">영상 주소 열기</a></div></div>`;
+  }catch(e){ console.warn(e);
+    ['make','up','fin'].forEach(k=>{ if(j.box.querySelector(`[data-st="${k}"]`).classList.contains('run')) jst(j,k,'bad'); });
+    msg.className='msg bad'; msg.textContent = e.message==='stop' ? '멈췄어요. "영상 만들고 올리기"를 다시 누르면 처음부터 다시 해요.' : '문제가 생겼어요: '+(e.message||e);
+  }
+}
+
+/* ---------- 설정 ---------- */
+const SMAP={sFps:'fps', sIntro:'intro', sXf:'xf', sEnd:'end', sQual:'qual', sAsr:'asr', sPrivacy:'privacy', sDescS:'descS', sDescC:'descC', sClient:'client'};
+$('openSet').onclick=()=>{ Object.entries(SMAP).forEach(([id,k])=>$(id).value=SET[k]??''); if(!SET.client && window.CONFIG) $('sClient').value=CONFIG.GOOGLE_CLIENT_ID||''; $('myOrigin').textContent=location.origin; if(!clientId()) $('setupBox').open=true; $('dlgSet').showModal(); };
+$('setClose').onclick=()=>{ Object.entries(SMAP).forEach(([id,k])=>SET[k]=$(id).value); LS.set('set',SET); $('dlgSet').close(); YT.prepare(clientId()).catch(()=>{}); acctShow(); };
+$('openAdv').onclick=()=>window.open('영상편집기.html','_blank');
+YT.prepare(clientId()).catch(()=>{});
+if(!window.VideoEncoder || !window.AudioEncoder){ document.querySelector('main').insertAdjacentHTML('afterbegin','<div class="card" style="border-color:var(--bad)"><b>이 브라우저에서는 영상을 만들 수 없어요.</b> 크롬(Chrome) 최신 버전으로 열어 주세요.</div>'); }
+if(location.protocol==='file:') document.querySelector('nav.steps').insertAdjacentHTML('beforebegin','<div class="card" style="border-color:var(--bad);max-width:1040px;margin:18px auto 0"><b>파일을 더블클릭해서 열면 동작하지 않아요.</b> 크롬 보안 때문이에요. 주소로 열어 주세요.<br>· 집에서 시험할 때: 터미널에서 이 폴더로 가서 <code>python3 -m http.server 8000</code> → 크롬에서 <code>http://localhost:8000</code><br>· 방송실에서는: GitHub Pages 주소(⚙ 설정 → "유튜브 연결 준비" ①)</div>');
+</script>
+</body>
+</html>
