@@ -216,6 +216,7 @@
     <div class="field"><label for="sXf">첫 화면 → 영상 넘어가기 (초)</label><input type="number" id="sXf" min="0" max="3" step="0.5"></div>
     <div class="field"><label for="sEnd">끝 페이드아웃 (초)</label><input type="number" id="sEnd" min="0" max="8" step="0.5"></div>
     <div class="field"><label for="sQual">화질</label><select id="sQual"><option value="5000000">보통 (파일 작고 빨리 올라감)</option><option value="8000000">좋게 (유튜브 권장)</option></select></div>
+    <div class="field"><label for="sShorts">쇼츠 후보 찾기</label><select id="sShorts"><option value="on">켜기 (검수하는 동안 뒤에서 찾음)</option><option value="off">끄기</option></select></div>
     <div class="field"><label for="sFps">초당 프레임</label><select id="sFps"><option value="source">원본과 같게 (부드러움 · 추천)</option><option value="30">30으로 고정 (파일 작음)</option></select></div>
     <div class="field"><label for="sAsr">말 알아듣기</label><select id="sAsr"><option value="small">정확하게 (처음 한 번 250MB 받음)</option><option value="base">빠르게 (80MB)</option></select></div>
     <div class="field"><label for="sPrivacy">유튜브 공개 범위 기본값</label><select id="sPrivacy"><option value="private">비공개 (확인 후 공개)</option><option value="unlisted">일부 공개 (링크만)</option><option value="public">공개</option></select></div>
@@ -255,7 +256,7 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LS={ get(k,d){ try{ const v=localStorage.getItem('gcw_'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem('gcw_'+k, JSON.stringify(v)); }catch(e){} } };
-const DEF={ intro:5, xf:1, end:2, qual:'5000000', fps:'source', asr:'small', privacy:'private',
+const DEF={ intro:5, xf:1, end:2, qual:'5000000', fps:'source', shorts:'on', asr:'small', privacy:'private',
   descS:'{날짜} 진주갈릴리교회 주일예배\n\n설교: {제목}\n본문: {본문}\n설교자: {설교자}',
   descC:'{날짜} 진주갈릴리교회 주일예배 찬양\n\n{성가대}성가대 \'{곡명}\'' };
 const SET=Object.assign({}, DEF, LS.get('set',{}));
@@ -354,6 +355,7 @@ function maybeStart(){
   analyse();
 }
 async function analyse(){
+  stopShorts();
   BUSY=true; asrStop=false; go(1);
   $('toReview').classList.add('hidden'); $('anaStop').classList.remove('hidden'); 
   RESTART=false; const m=$('anaMsg'); m.className='msg'; const bar=$('anaBar'); bar.style.width='2%';
@@ -395,7 +397,7 @@ async function analyse(){
     ['stOcr','stPeaks','stStart','stEnd','stChoir'].forEach(i=>{ if($(i).classList.contains('run')) stage(i,'bad'); });
   }finally{ BUSY=false; $('anaStop').classList.add('hidden'); ['bPick','vPick'].forEach(i=>$(i).disabled=false); }
   if(RESTART){ RESTART=false; m.className='msg'; m.textContent='새로 넣은 파일로 다시 찾아요…'; return analyse(); }   // 도중에 파일을 더 넣거나 모드를 바꾸면 다시 (이미 들은 부분은 기억해서 빨라요)
-  buildReviews(); maxStep=Math.max(maxStep,2); $('toReview').classList.remove('hidden');
+  buildReviews(); maxStep=Math.max(maxStep,2); $('toReview').classList.remove('hidden'); startShorts();
   if(m.classList.contains('ok')) setTimeout(()=>{ if(STEP===1 && !BUSY) go(2); }, 900); else go(1);
 }
 $('bPick').onclick=()=>$('bFile').click(); $('vPick').onclick=()=>$('vFile').click();
@@ -404,6 +406,90 @@ $('vFile').onchange=e=>{ const f=[...e.target.files]; e.target.value=''; if(f.le
 dropZone($('allDrop'), takeFiles);
 $('anaStop').onclick=()=>{ asrStop=true; };
 $('toReview').onclick=()=>go(2);
+
+/* ---------- 쇼츠 (선택): 검수하는 동안 뒤에서 설교 전체를 받아 적고 후보를 고름 ---------- */
+const SHORT={st:'idle', prog:0, cands:[], segs:[], job:null, ctl:null, err:''};
+const allJobs=()=>JOBS.concat(SHORT.job?[SHORT.job]:[]);
+function stopShorts(){ if(SHORT.ctl) SHORT.ctl.stop=true; Object.assign(SHORT,{st:'idle',prog:0,cands:[],segs:[],job:null,ctl:null,err:''}); }
+async function startShorts(){
+  const SR=sermonRec();
+  if(SET.shorts==='off' || !SR || !R.start || !R.end || R.start.guess || !$('mkSermon').checked){ renderShortsCard(); return; }
+  if(SHORT.st==='run' || SHORT.st==='ready') return;
+  const ctl={stop:false}; SHORT.ctl=ctl; SHORT.st='run'; SHORT.prog=0; renderShortsCard();
+  try{ const segs=await transcribeRange(SR.s, R.start.t, R.end.t, SET.asr, p=>{ if(SHORT.ctl===ctl){ SHORT.prog=p; const b=$('shBar'); if(b){ b.style.width=(p*100).toFixed(0)+'%'; $('shTxt').textContent=`설교 전체를 받아 적는 중 ${Math.floor(p*100)}% · 기다리는 동안 다른 작업을 하셔도 돼요`; } } }, ctl);
+    if(SHORT.ctl!==ctl) return;
+    SHORT.segs=segs; SHORT.cands=pickShorts(SR.s, segs, R.start.t, R.end.t, $('fTitle').value, 4); SHORT.st='ready';
+  }catch(e){ if(SHORT.ctl!==ctl) return; SHORT.st = e.message==='stop' ? 'idle' : 'err'; SHORT.err=e.message; console.warn(e); }
+  renderShortsCard();
+}
+function capsFor(A,B){ const out=[];   // 자막: 한 줄 16자 안팎으로 나눠서 말한 시간에 맞춰 보여 줌
+  SHORT.segs.filter(g=>g.e>A && g.s<B).forEach(g=>{ const parts=[]; let cur='';
+    g.t.trim().split(/\s+/).forEach(w=>{ if((cur+' '+w).trim().length>16 && cur){ parts.push(cur); cur=w; } else cur=(cur+' '+w).trim(); }); if(cur) parts.push(cur);
+    const tot=parts.reduce((x,p)=>x+p.length,0)||1; let t=g.s; parts.forEach(p=>{ const d=(g.e-g.s)*p.length/tot; out.push({s:t, e:t+d, t:p}); t+=d; }); });
+  return out; }
+function shortOpts(j){ const d=$('fDate').value.split('-'); return {layout:'box', side:j.side, cropX:j.cropX, title:$('fTitle').value.trim(), sub:'진주갈릴리교회'+(d.length===3?` · ${+d[1]}월 ${+d[2]}일 주일예배`:''), caps:capsFor(j.A,j.B)}; }
+function renderShortsCard(fresh){
+  const box=$('reviews'); let el=$('shortCard');
+  if(SET.shorts==='off' || !$('mkSermon').checked || !RECS.length){ if(el) el.remove(); return; }
+  if(!el || fresh){ if(el) el.remove(); el=document.createElement('div'); el.id='shortCard'; el.className='card'; box.appendChild(el); }
+  if(SHORT.job){ if(!el.dataset.editing) shortEditor(el); return; }
+  delete el.dataset.editing;
+  const head=`<h2>쇼츠 <span class="pill">선택</span></h2>`;
+  if(SHORT.st==='run'){ el.innerHTML=head+`<p class="lead">설교에서 쇼츠로 쓸 만한 30~60초 후보를 찾고 있어요. 안 만들어도 되면 그냥 넘어가세요.</p><div class="bar"><i id="shBar" style="width:${(SHORT.prog*100).toFixed(0)}%"></i></div><div class="msg" id="shTxt">설교 전체를 받아 적는 중 ${Math.floor(SHORT.prog*100)}% · 기다리는 동안 다른 작업을 하셔도 돼요</div>`; return; }
+  if(SHORT.st==='err'){ el.innerHTML=head+`<div class="msg bad">후보를 찾다가 문제가 생겼어요: ${esc(SHORT.err)}</div><div class="actions" style="justify-content:flex-start"><button class="btn" id="shRetry">다시 찾기</button></div>`; $('shRetry').onclick=()=>{ SHORT.st='idle'; startShorts(); }; return; }
+  if(SHORT.st!=='ready'){ el.innerHTML=head+`<p class="lead">설교 시작과 끝이 정해지면 쇼츠 후보를 찾아요.</p>`; return; }
+  if(!SHORT.cands.length){ el.innerHTML=head+`<p class="lead">알맞은 후보를 못 찾았어요. 위 "들은 말 전체 보기"에서 원하는 부분을 찾아 직접 만들 수 있어요.</p><div class="actions" style="justify-content:flex-start"><button class="btn" id="shManual">직접 고르기</button></div>`; $('shManual').onclick=()=>pickShort({A:R.start.t+60, B:R.start.t+105}); return; }
+  el.innerHTML=head+`<p class="lead">마음에 드는 후보를 하나 고르면 세로 영상(자막 포함)으로 만들어서 같이 올려요. 안 고르면 쇼츠는 만들지 않아요.</p><div id="shList"></div>
+    <div class="actions" style="justify-content:flex-start"><button class="btn small" id="shManual">후보 말고 직접 고르기</button></div>`;
+  const L=el.querySelector('#shList'); const v=document.createElement('video'); v.src=sermonRec().url; v.preload='metadata'; v.className='hidden'; el.appendChild(v); let stopAt=null;
+  v.addEventListener('timeupdate',()=>{ if(stopAt!=null && v.currentTime>=stopAt){ v.pause(); stopAt=null; } });
+  SHORT.cands.forEach((c,i)=>{ const d=document.createElement('div'); d.className='edge';
+    d.innerHTML=`<div class="top"><b>후보 ${i+1}</b><span class="tc" style="font-size:16px">${fmt(c.A,false)} ~ ${fmt(c.B,false)}</span><span class="pill">${Math.round(c.B-c.A)}초</span>${c.why.map(w=>`<span class="pill" style="background:#eef3ec;color:#3d6b3f">${esc(w)}</span>`).join(' ')}<span style="flex:1"></span><button class="btn small" data-h>▶ 들어 보기</button><button class="btn small primary" data-p>이걸로</button></div><div class="said">"${esc(c.text.length>150?c.text.slice(0,150)+'…':c.text)}"</div>`;
+    d.querySelector('[data-h]').onclick=()=>{ if(!v.paused && stopAt===c.B){ v.pause(); return; } v.classList.remove('hidden'); v.controls=true; L.after(v); v.currentTime=c.A; stopAt=c.B; v.play(); };
+    d.querySelector('[data-p]').onclick=()=>{ v.pause(); pickShort(c); };
+    L.appendChild(d); });
+  el.querySelector('#shManual').onclick=()=>pickShort({A:R.start.t+60, B:R.start.t+105});
+}
+function pickShort(c){
+  SHORT.job={kind:'short', label:'쇼츠 (세로 영상)', rec:sermonRec(), A:c.A, B:c.B, layout:'box', side:LS.get('shSide',0.15), cropX:LS.get('shCrop',0.5), short:true,
+    title:`${$('fTitle').value.trim()} #shorts`.slice(0,100), desc:fillTpl(SET.descS)+'\n\n#shorts', privacy:SET.privacy, playlist:LS.get('pl_short','')};
+  renderShortsCard();
+}
+function shortEditor(el){
+  const j=SHORT.job; el.dataset.editing='1';
+  el.innerHTML=`<h2>쇼츠 <span class="pill" data-len></span></h2>
+    <p class="lead">앞뒤를 다듬고 화면 크기를 맞추세요. 오른쪽 미리보기는 영상을 움직이면 같이 바뀌어요.</p>
+    <div class="review"><div><video controls preload="metadata" src="${j.rec.url}"></video>
+      ${['A','B'].map(k=>`<div class="edge" data-edge="${k}" style="margin-top:10px"><div class="top"><b>${k==='A'?'시작':'끝'}</b><span class="tc" data-tc></span><span style="flex:1"></span><button class="btn small primary" data-hear>▶ ${k==='A'?'시작':'끝'} 부분 듣기</button></div>
+        <div class="nudge"><button class="btn small" data-d="-5">−5초</button><button class="btn small" data-d="-1">−1초</button><button class="btn small" data-d="-0.2">−0.2</button><button class="btn small" data-d="0.2">+0.2</button><button class="btn small" data-d="1">+1초</button><button class="btn small" data-d="5">+5초</button><button class="btn small" data-here>지금 위치로</button></div></div>`).join('')}
+      <div class="row" style="margin-top:6px"><div class="field"><label>양옆 자르기 <span data-sidev></span></label><p class="help">크게 보이게 양옆을 조금 잘라요. 성경 구절 화면이 잘리면 줄이세요.</p><input type="range" min="0" max="0.4" step="0.01" data-side style="width:100%"></div>
+        <div class="field" data-cropf><label>자르는 위치</label><p class="help">목사님이 가운데 오게 옮기세요.</p><input type="range" min="0" max="1" step="0.01" data-crop style="width:100%"></div></div>
+      <div class="field" style="margin-top:10px"><label>유튜브 제목</label><input type="text" data-title maxlength="100"></div>
+      <div class="field" style="margin-top:10px"><label>설명</label><textarea data-desc rows="3"></textarea></div>
+      <div class="row" style="margin-top:10px"><div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option></select></div>
+        <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">3단계에서 로그인하면 고를 수 있어요</div></div></div>
+      <div class="actions" style="justify-content:flex-start"><button class="btn small" data-back>다른 후보 고르기</button><button class="btn small" data-off>쇼츠 안 만들기</button></div></div>
+      <div style="text-align:center"><canvas width="1080" height="1920" style="width:min(100%,300px);aspect-ratio:9/16;border-radius:14px;background:#111;box-shadow:0 6px 20px rgba(0,0,0,.18)"></canvas><div class="help" style="font-size:13px;color:var(--sub)">미리보기</div></div></div>`;
+  j.el=el; const v=el.querySelector('video'), cv=el.querySelector('canvas'), g=cv.getContext('2d'); let stopAt=null;
+  const draw=()=>{ if(!v.videoWidth) return; try{ Enc.drawShort(g,1080,1920,v,v.videoWidth,v.videoHeight,v.currentTime,shortOpts(j)); }catch(e){} };
+  ['seeked','timeupdate','loadeddata'].forEach(ev=>v.addEventListener(ev,draw)); v.addEventListener('loadedmetadata',()=>{ v.currentTime=Math.min(j.B, j.A+3); });
+  v.addEventListener('timeupdate',()=>{ if(stopAt!=null && v.currentTime>=stopAt){ v.pause(); stopAt=null; } });
+  document.fonts.load('800 60px "Noto Sans KR"').then(draw).catch(()=>{});
+  const show=()=>{ ['A','B'].forEach(k=>el.querySelector(`[data-edge="${k}"] [data-tc]`).textContent=fmt(j[k])); const len=j.B-j.A, p=el.querySelector('[data-len]');
+    p.textContent= len<5 ? '너무 짧아요' : len>180 ? '3분이 넘으면 쇼츠가 안 돼요' : `길이 ${Math.round(len)}초`; p.className='pill'+(len<5||len>180?' warn':''); el.querySelector('[data-cropf]').classList.toggle('hidden', !(j.side>0)); el.querySelector('[data-sidev]').textContent=Math.round(j.side*100)+'%'; draw(); };
+  el.querySelectorAll('[data-edge]').forEach(e=>{ const k=e.dataset.edge;
+    e.querySelector('[data-hear]').onclick=()=>{ if(k==='A'){ v.currentTime=Math.max(0,j.A); stopAt=j.A+8; } else { v.currentTime=Math.max(0,j.B-8); stopAt=j.B; } v.play(); };
+    e.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{ j[k]=Math.max(0,Math.min(j.rec.s.dur, +(j[k]+ +b.dataset.d).toFixed(2))); show(); v.currentTime = k==='A'? j.A : Math.max(0,j.B-0.1); });
+    e.querySelector('[data-here]').onclick=()=>{ j[k]=+v.currentTime.toFixed(2); show(); }; });
+  const sd=el.querySelector('[data-side]'); sd.value=j.side; sd.oninput=()=>{ j.side=+sd.value; LS.set('shSide',j.side); show(); };
+  const cr=el.querySelector('[data-crop]'); cr.value=j.cropX; cr.oninput=()=>{ j.cropX=+cr.value; LS.set('shCrop',j.cropX); draw(); };
+  const ti=el.querySelector('[data-title]'), de=el.querySelector('[data-desc]'), pr=el.querySelector('[data-priv]'), pl=el.querySelector('[data-pl]');
+  ti.value=j.title; de.value=j.desc; pr.value=j.privacy; ti.oninput=()=>j.title=ti.value; de.oninput=()=>j.desc=de.value; pr.onchange=()=>j.privacy=pr.value;
+  pl.onchange=()=>{ j.playlist=pl.value; LS.set('pl_short', pl.value); }; j.plSel=pl; fillPlaylists();
+  el.querySelector('[data-back]').onclick=()=>{ SHORT.job=null; renderShortsCard(); };
+  el.querySelector('[data-off]').onclick=()=>{ SHORT.job=null; SHORT.st= SHORT.st==='ready'?'ready':SHORT.st; renderShortsCard(); };
+  show();
+}
 
 /* ---------- ② 검수 ---------- */
 let JOBS=[];
@@ -476,20 +562,21 @@ function buildReviews(){
     j.plSel=pl; fillPlaylists();
     try{ el.querySelector('[data-intro]').src=gq(j.intro).toDataURL('image/jpeg',0.7); el.querySelector('[data-thumb]').src=gq(j.thumb).toDataURL('image/jpeg',0.7); }catch(e){}
   });
-  if(!JOBS.length) box.innerHTML='<div class="card"><h2>만들 영상을 골라 주세요</h2><p class="lead">2단계에서 "설교 영상"이나 "성가대 찬양 영상"을 켜 주세요.</p></div>';
+  renderShortsCard(true);
+  if(!JOBS.length) box.insertAdjacentHTML('afterbegin','<div class="card"><h2>만들 영상을 골라 주세요</h2><p class="lead">2단계에서 "설교 영상"이나 "성가대 찬양 영상"을 켜 주세요.</p></div>');
 }
 function updateJobsText(){ clearTimeout(updateJobsText.t); updateJobsText.t=setTimeout(()=>{ const n=part();
   JOBS.forEach(j=>{ if(!j.el) return;
     if(!j.titleEdited){ j.title=gq(j.kind==='sermon'?'ytMain':'ytChoir'+n).textContent; j.ti.value=j.title; }
     if(!j.descEdited){ j.desc=fillTpl(j.kind==='sermon'?SET.descS:SET.descC); j.de.value=j.desc; }
     try{ j.el.querySelector('[data-intro]').src=gq(j.intro).toDataURL('image/jpeg',0.7); j.el.querySelector('[data-thumb]').src=gq(j.thumb).toDataURL('image/jpeg',0.7); }catch(e){} }); }, 300); }
-$('to3').onclick=()=>{ const bad=JOBS.filter(j=>j.A==null||j.B==null||j.B-j.A<5);
+$('to3').onclick=()=>{ const bad=allJobs().filter(j=>j.A==null||j.B==null||j.B-j.A<5);
   if(!JOBS.length) return; if(bad.length){ alertIn(bad[0].el, '시작과 끝을 먼저 정해 주세요.'); return; } if(!$('fTitle').value.trim() && JOBS.some(j=>j.kind==='sermon')){ alertIn($('bForm'),'설교 제목을 넣어 주세요.'); return; } maxStep=Math.max(maxStep,3); go(3); renderJobs(); };
 function alertIn(el,t){ let m=el.querySelector('.msg.bad'); if(!m){ m=document.createElement('div'); m.className='msg bad'; el.appendChild(m); } m.textContent=t; el.scrollIntoView({behavior:'smooth', block:'center'}); }
 
 /* ---------- ④ 만들고 올리기 ---------- */
 let PLAYLISTS=null, CHANNEL=null;
-function fillPlaylists(){ JOBS.forEach(j=>{ if(!j.plSel) return; const sel=j.plSel, keep=j.playlist;
+function fillPlaylists(){ allJobs().forEach(j=>{ if(!j.plSel) return; const sel=j.plSel, keep=j.playlist;
   if(!PLAYLISTS){ return; } sel.innerHTML='<option value="">(넣지 않음)</option>'+PLAYLISTS.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
   sel.value=PLAYLISTS.some(p=>p.id===keep)?keep:''; j.playlist=sel.value; const h=j.el.querySelector('[data-plhelp]'); if(h) h.textContent=''; }); }
 function acctShow(){ const ok=YT.signedIn;
@@ -499,7 +586,7 @@ function acctShow(){ const ok=YT.signedIn;
 async function doSignIn(){ try{ await YT.signIn(); CHANNEL=await YT.channel().catch(()=>null); PLAYLISTS=await YT.playlists().catch(()=>[]); fillPlaylists(); renderJobs(); }catch(e){ $('acctHelp').textContent=e.message; } acctShow(); }
 $('signIn').onclick=doSignIn;
 function renderJobs(){ acctShow(); const box=$('jobs'); if(RUNNING) return; box.innerHTML='';
-  JOBS.forEach(j=>{ const d=document.createElement('div'); d.className='job'; d.innerHTML=`<div class="hd"><b>${esc(j.label)}</b><span class="pill">${Math.floor((j.B-j.A)/60)}분 ${Math.round((j.B-j.A)%60)}초</span><span style="flex:1"></span><span class="help" style="color:var(--sub);font-size:14px">${esc(j.title)}</span></div>
+  allJobs().forEach(j=>{ const d=document.createElement('div'); d.className='job'; d.innerHTML=`<div class="hd"><b>${esc(j.label)}</b><span class="pill">${Math.floor((j.B-j.A)/60)}분 ${Math.round((j.B-j.A)%60)}초</span><span style="flex:1"></span><span class="help" style="color:var(--sub);font-size:14px">${esc(j.title)}</span></div>
     <div class="stage" data-st="make"><span class="dot"></span>영상 만들기</div><div class="bar"><i data-bar="make"></i></div>
     <div class="stage" data-st="up"><span class="dot"></span>유튜브에 올리기</div><div class="bar"><i data-bar="up"></i></div>
     <div class="stage" data-st="fin"><span class="dot"></span>썸네일·재생목록 넣기</div>
@@ -513,8 +600,8 @@ $('go').onclick=async()=>{
   if(up && !YT.signedIn){ if(!clientId()){ acctShow(); return; } await doSignIn(); if(!YT.signedIn) return; }
   renderJobs(); RUNNING=true; BUSY=true; RUN.stop=false; go(3); $('go').disabled=true; $('stopAll').classList.remove('hidden');
   try{ wake=await navigator.wakeLock?.request('screen'); }catch(e){}
-  try{ if(thumbs){ for(const j of JOBS){ try{ dl(await GEN.win.canvasToJpeg(gq(j.thumb)), GEN.win.fileNameFor(j.thumbName)); }catch(e){} await wait(400); } }
-    for(const j of JOBS){ if(RUN.stop) break; if(up||save) await runJob(j, up, save); else jst(j,'make','','영상 만들기 (안 함 · 썸네일만 받았어요)'); } }
+  try{ if(thumbs){ for(const j of allJobs()){ if(!j.thumb) continue; try{ dl(await GEN.win.canvasToJpeg(gq(j.thumb)), GEN.win.fileNameFor(j.thumbName)); }catch(e){} await wait(400); } }
+    for(const j of allJobs()){ if(RUN.stop) break; if(up||save) await runJob(j, up, save); else jst(j,'make','','영상 만들기 (안 함 · 썸네일만 받았어요)'); } }
   finally{ RUNNING=false; BUSY=false; $('go').disabled=false; $('stopAll').classList.add('hidden'); try{ wake&&wake.release(); }catch(e){} go(3); }
 };
 $('stopAll').onclick=()=>{ RUN.stop=true; };
@@ -523,11 +610,12 @@ async function runJob(j, up, save){
   const msg=j.box.querySelector('[data-msg]'), bar=k=>j.box.querySelector(`[data-bar="${k}"]`);
   try{
     jst(j,'make','run');
-    const intro=await createImageBitmap(gq(j.intro));
-    const r=await Enc.make({file:j.rec.s.file, A:j.A, B:j.B, intro, introSec:+SET.intro, xfade:+SET.xf, endFade:+SET.end, bitrate:+SET.qual, fps:SET.fps, signal:RUN,
+    const intro=j.intro ? await createImageBitmap(gq(j.intro)) : null;
+    if(j.short){ try{ await document.fonts.load('800 60px "Noto Sans KR"'); await document.fonts.load('500 40px "Noto Sans KR"'); }catch(e){} }
+    const r=await Enc.make({file:j.rec.s.file, A:j.A, B:j.B, intro, introSec:j.short?0:+SET.intro, xfade:+SET.xf, endFade:j.short?0.6:+SET.end, short:j.short?shortOpts(j):null, bitrate:+SET.qual, fps:SET.fps, signal:RUN,
       onProgress:(p,t)=>{ bar('make').style.width=(p*100).toFixed(1)+'%'; j.box.querySelector('[data-st="make"]').lastChild.textContent=t; }});
     bar('make').parentElement.classList.add('ok'); jst(j,'make','ok',`영상 만들기 끝 (${(r.blob.size/1048576).toFixed(0)}MB · 초당 ${Math.round(r.fps*100)/100}프레임)`);
-    const fname=(GEN.win.introInfo(j.kind==='sermon'?'intro3':'intro'+part())||{}).out || j.kind;
+    const fname= j.kind==='short' ? ((GEN.win.introInfo('intro3')||{}).out||'설교')+'_쇼츠' : (GEN.win.introInfo(j.kind==='sermon'?'intro3':'intro'+part())||{}).out || j.kind;
     if(save) dl(r.blob, fname+'.mp4');
     if(!up){ jst(j,'up','',save?'유튜브에 올리기 (안 함 · 파일은 다운로드 폴더에 받았어요)':'유튜브에 올리기 (안 함)'); jst(j,'fin',''); return; }
     jst(j,'up','run'); let state=null, res=null;
@@ -541,7 +629,7 @@ async function runJob(j, up, save){
     }
     bar('up').parentElement.classList.add('ok'); jst(j,'up','ok','유튜브에 올리기 끝');
     jst(j,'fin','run'); const notes=[];
-    try{ const jpg=await GEN.win.canvasToJpeg(gq(j.thumb)); await YT.setThumbnail(res.id, jpg); notes.push('썸네일 ✓'); }
+    if(j.thumb) try{ const jpg=await GEN.win.canvasToJpeg(gq(j.thumb)); await YT.setThumbnail(res.id, jpg); notes.push('썸네일 ✓'); }
     catch(e){ notes.push(e.status===403 ? '썸네일 ✗ (채널 인증이 필요해요: 유튜브 스튜디오 → 설정 → 채널 → 기능 사용 자격)' : '썸네일 ✗ ('+e.message+')'); }
     if(j.playlist){ try{ await YT.addToPlaylist(j.playlist, res.id); notes.push('재생목록 ✓'); }catch(e){ notes.push('재생목록 ✗ ('+e.message+')'); } }
     jst(j,'fin', notes.some(n=>n.includes('✗'))?'bad':'ok', notes.join(' · ')||'끝');
@@ -553,7 +641,7 @@ async function runJob(j, up, save){
 }
 
 /* ---------- 설정 ---------- */
-const SMAP={sFps:'fps', sIntro:'intro', sXf:'xf', sEnd:'end', sQual:'qual', sAsr:'asr', sPrivacy:'privacy', sDescS:'descS', sDescC:'descC', sClient:'client'};
+const SMAP={sShorts:'shorts', sFps:'fps', sIntro:'intro', sXf:'xf', sEnd:'end', sQual:'qual', sAsr:'asr', sPrivacy:'privacy', sDescS:'descS', sDescC:'descC', sClient:'client'};
 $('openSet').onclick=()=>{ Object.entries(SMAP).forEach(([id,k])=>$(id).value=SET[k]??''); if(!SET.client && window.CONFIG) $('sClient').value=CONFIG.GOOGLE_CLIENT_ID||''; $('myOrigin').textContent=location.origin; if(!clientId()) $('setupBox').open=true; $('dlgSet').showModal(); };
 $('setClose').onclick=()=>{ Object.entries(SMAP).forEach(([id,k])=>SET[k]=$(id).value); LS.set('set',SET); $('dlgSet').close(); YT.prepare(clientId()).catch(()=>{}); acctShow(); };
 $('openAdv').onclick=()=>window.open('영상편집기.html','_blank');

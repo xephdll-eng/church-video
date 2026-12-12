@@ -306,3 +306,49 @@ function findChoir(s, before){
   const [a,b]=runs[runs.length-1];
   return {start:r3(Math.max(0,a-0.3)), end:r3(Math.min(s.dur, b+1.5))};
 }
+
+/* ---------- 쇼츠 후보 ---------- */
+/* 설교 구간 [A,B]를 처음부터 끝까지 받아 적음 (이미 들은 조각은 저장해 둔 것을 씀). ctl.stop이 true면 멈춤 */
+async function transcribeRange(s, A, B, model, onProg, ctl){
+  const pipe=await asrLoad(model, ()=>{});
+  const out=[]; const p0=Math.floor(A/PIECE)*PIECE, n=Math.max(1,Math.ceil((B-p0)/PIECE));
+  for(let k=0, pt=p0; pt<B; pt+=PIECE, k++){
+    if(ctl && ctl.stop) throw new Error('stop');
+    out.push(...await transcribeAt(s, model, pipe, pt)); onProg && onProg((k+1)/n);
+  }
+  const m=new Map(); out.forEach(g=>{ if(g.s>=A-1 && g.e<=B+1) m.set(g.s,g); });
+  return [...m.values()].sort((a,b)=>a.s-b.s);
+}
+/* 후보 고르기: 문장 경계에서 시작·끝나는 25~60초 덩어리에 점수를 매김
+   - 설교 제목의 낱말이 나오면 (핵심 메시지)   - 목소리가 커지면 (강조)
+   - 같은 말을 되풀이하면 (강조)              - 말이 정적 뒤에 시작하고 문장이 끝나는 말로 끝나면 (깔끔한 덩어리)
+   첫 1분(인사)·마지막 3분(기도)은 빼고, 서로 90초 이상 떨어진 것만 */
+function pickShorts(s, segs, A, B, title, n=4){
+  const words=[...new Set((title||'').replace(/[^가-힣a-zA-Z0-9\s]/g,' ').split(/\s+/)
+    .map(w=>w.replace(/(은|는|이|가|을|를|의|에|도|만|으로|로|에서|하라|하자|합니다|입니다|습니다|니다)$/,'')).filter(w=>w.length>=2))];
+  const P=s.peaks, lv=(a,b)=>{ if(!P) return 0; let x=0,c=0; for(let i=Math.floor(a*WF_RATE);i<Math.min(P.length,b*WF_RATE);i++){ x+=P[i]; c++; } return c?x/c:0; };
+  const base=lv(A,B)||1e-6;
+  const S=segs.filter(g=>g.s>=A+60 && g.e<=B-180 && nrm(g.t).length>=2);
+  const ends=/(다|요|까|죠|니다|시오|세요|아멘)[.!?…\s]*$/;
+  const cands=[];
+  for(let i=0;i<S.length;i++){
+    const gapBefore = i===0 || S[i].s-S[i-1].e>=0.5;
+    for(let j=i;j<S.length;j++){
+      const a=S[i].s, b=S[j].e, len=b-a; if(len>60) break; if(len<25) continue;
+      if(j<S.length-1 && S[j+1].s-S[j].e<0.25 && !ends.test(S[j].t)) continue;
+      const text=S.slice(i,j+1).map(g=>g.t).join(' '), t=nrm(text);
+      if(t.length < len*2) continue;                         // 말이 너무 적은 곳(찬양·정적)은 빼기
+      const why=[]; let sc=0;
+      const kw=words.filter(w=>t.includes(w)); if(kw.length){ sc+=2+kw.length*2; why.push('제목 낱말 「'+kw.slice(0,2).join('·')+'」'); }
+      const loud=lv(a,b)/base; if(loud>1.12){ sc+=Math.min(4,(loud-1)*12); why.push('목소리가 커짐'); }
+      const toks=text.split(/\s+/).filter(w=>w.length>=2), cnt={}; toks.forEach(w=>cnt[w]=(cnt[w]||0)+1);
+      const rep=Object.entries(cnt).filter(([w,c])=>c>=3).map(([w])=>w); if(rep.length){ sc+=Math.min(3,rep.length*1.5); why.push('반복 강조 「'+rep[0]+'」'); }
+      if(gapBefore) sc+=1; if(ends.test(S[j].t)) sc+=1.5; else sc-=2;
+      if(len>=30 && len<=50) sc+=0.5;
+      cands.push({A:r3(Math.max(0,a-0.2)), B:r3(b+0.4), len, sc, why, text});
+    }
+  }
+  cands.sort((x,y)=>y.sc-x.sc);
+  const out=[]; for(const c of cands){ if(out.every(o=>c.B<o.A-90 || c.A>o.B+90)) out.push(c); if(out.length>=n) break; }
+  return out;
+}

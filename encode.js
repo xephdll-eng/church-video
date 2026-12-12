@@ -151,6 +151,38 @@ const Enc = (()=>{
     }
   }
 
+  /* ---------- 쇼츠 화면 (세로 1080×1920) ----------
+     가로 영상을 가운데(양옆 side만큼 잘라 크게), 위아래는 흐리게 확대한 같은 영상, 위에는 설교 제목, 아래에는 자막
+     o = {side(0~0.45), cropX(0~1), title, sub, caps:[{s,e,t}] (원본 시각)}   (layout:'fill'은 세로 꽉 차게, 지금 화면에서는 안 씀) */
+  const SF='"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  function wrapText(g, text, maxW){ const out=[]; let line='';
+    for(const w of String(text||'').split(/\s+/)){ const t=line?line+' '+w:w; if(g.measureText(t).width>maxW && line){ out.push(line); line=w; } else line=t; } if(line) out.push(line); return out; }
+  function drawShort(g, W, H, img, iw, ih, srcT, o){
+    g.fillStyle='#111'; g.fillRect(0,0,W,H);
+    const cap=(o.caps||[]).find(c=>srcT>=c.s && srcT<c.e+0.15);
+    if(o.layout==='fill'){
+      const cw=ih*W/H, cx=Math.max(0,Math.min(iw-cw,(iw-cw)*(o.cropX??0.5)));
+      g.drawImage(img, cx,0,cw,ih, 0,0,W,H);
+      const gr=g.createLinearGradient(0,H*0.62,0,H); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,.7)'); g.fillStyle=gr; g.fillRect(0,H*0.62,W,H*0.38);
+      if(cap) drawCap(g, W, cap.t, H*0.74, 64);
+      return;
+    }
+    // 가운데 영상: 양옆을 side만큼 잘라 크게 (성경 구절 화면이 나와도 글자가 덜 잘리게 조금만), 뒤에는 같은 영상을 크게 흐리게
+    const side=Math.max(0,Math.min(0.45,o.side??0.15)), cw=iw*(1-side), cx=(iw-cw)*(o.cropX??0.5);
+    const bs=Math.max(W/iw,H/ih)*1.15; g.save(); g.filter='blur(40px) brightness(.5)'; g.drawImage(img,(W-iw*bs)/2,(H-ih*bs)/2,iw*bs,ih*bs); g.restore();
+    const vh=W*ih/cw, vy=(H-vh)/2-30; g.drawImage(img,cx,0,cw,ih,0,vy,W,vh);
+    g.textAlign='center'; g.textBaseline='alphabetic'; g.fillStyle='#fff';
+    g.font=`800 70px ${SF}`; const tl=wrapText(g,o.title,W-140).slice(0,3); const top=vy-60-(tl.length-1)*88;
+    tl.forEach((l,i)=>{ g.shadowColor='rgba(0,0,0,.6)'; g.shadowBlur=12; g.fillText(l, W/2, top+i*88); });
+    if(o.sub){ g.font=`500 40px ${SF}`; g.fillStyle='rgba(255,255,255,.82)'; g.fillText(o.sub, W/2, top-90); }
+    g.shadowBlur=0;
+    if(cap) drawCap(g, W, cap.t, vy+vh+110, 58);
+  }
+  function drawCap(g, W, text, y, size){
+    g.textAlign='center'; g.font=`800 ${size}px ${SF}`; const L=wrapText(g,text,W-120).slice(-3);
+    g.lineJoin='round'; L.forEach((l,i)=>{ const yy=y+i*size*1.3; g.lineWidth=size*0.22; g.strokeStyle='rgba(0,0,0,.85)'; g.strokeText(l,W/2,yy); g.fillStyle='#fff'; g.fillText(l,W/2,yy); });
+  }
+
   /* ---------- 4) 인코더 고르기 ---------- */
   async function pickVideoCfg(w,h,bitrate,fps){
     const list = fps>31 ? ['avc1.64002a','avc1.4d002a','avc1.640032','avc1.640033'] : ['avc1.640028','avc1.4d0028','avc1.42e028','avc1.640033'];   // 60프레임은 레벨 4.2
@@ -170,7 +202,7 @@ const Enc = (()=>{
   /* ---------- 5) 만들기 ---------- */
   // job: {file, A, B, intro:ImageBitmap|null, introSec, xfade, endFade, bitrate, onProgress(p,txt), signal:{stop}}
   async function make(job){
-    const {file, A, B} = job; const W=1920, H=1080;
+    const {file, A, B} = job; const W=job.short?1080:1920, H=job.short?1920:1080;
     const idx=await indexMp4(file);
     const D=job.intro ? job.introSec : 0, X=job.intro ? Math.min(job.xfade, D/2) : 0, lead=D-X;
     const fps = job.fps==='30' ? 30 : srcFps(idx.V);                 // 기본: 원본과 같은 프레임 수 (60프레임 녹화를 30으로 줄이면 움직임이 끊겨 보임)
@@ -230,7 +262,7 @@ const Enc = (()=>{
         const t=n/fps; g.fillStyle='#000'; g.fillRect(0,0,W,H);
         if(t<D && job.intro) fit(job.intro, job.intro.width, job.intro.height, 1);
         if(t>=lead){ const f=await src.get(Math.round((A+t-lead)*1e6)); const k=X>0&&t<D ? (t-lead)/X : 1;
-          if(f) fit(f, f.displayWidth, f.displayHeight, k); }
+          if(f){ if(job.short) drawShort(g, W, H, f, f.displayWidth, f.displayHeight, A+t-lead, job.short); else fit(f, f.displayWidth, f.displayHeight, k); } }
         if(EF>0 && t>L-EF){ g.globalAlpha=1-Math.max(0,(L-t)/EF); g.fillStyle='#000'; g.fillRect(0,0,W,H); g.globalAlpha=1; }
         const vf=new VideoFrame(cv,{timestamp:Math.round(t*1e6), duration:Math.round(1e6/fps)});
         enc.encode(vf,{keyFrame:n%Math.round(fps*2)===0}); vf.close();
@@ -245,5 +277,5 @@ const Enc = (()=>{
     say(1,'마무리 중');
     return {blob:wr.finish(), len:L, fps};
   }
-  return {make, indexMp4, FPS, srcFps, _Writer:Writer, _audioEntry:audioEntry, _videoEntry:videoEntry};
+  return {make, indexMp4, FPS, srcFps, drawShort, _Writer:Writer, _audioEntry:audioEntry, _videoEntry:videoEntry};
 })();
