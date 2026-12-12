@@ -169,7 +169,11 @@ const Enc = (()=>{
     }
     // 가운데 영상: 양옆을 side만큼 잘라 크게 (성경 구절 화면이 나와도 글자가 덜 잘리게 조금만), 뒤에는 같은 영상을 크게 흐리게
     const side=Math.max(0,Math.min(0.45,o.side??0.15)), cw=iw*(1-side), cx=(iw-cw)*(o.cropX??0.5);
-    const bs=Math.max(W/iw,H/ih)*1.15; g.save(); g.filter='blur(40px) brightness(.5)'; g.drawImage(img,(W-iw*bs)/2,(H-ih*bs)/2,iw*bs,ih*bs); g.restore();
+    // 흐린 배경(가우시안 블러): 작은 그림(1/10 크기)에 살짝 흐리게 그린 뒤 크게 늘림 → 보기엔 강한 블러, 계산은 훨씬 적음
+    const bw=Math.round(W/10), bh=Math.round(H/10); if(!drawShort.bg || drawShort.bg.width!==bw){ drawShort.bg=new OffscreenCanvas(bw,bh); }
+    const bg=drawShort.bg, bgc=bg.getContext('2d'), bs=Math.max(bw/iw,bh/ih)*1.15;
+    bgc.filter='blur(3px) brightness(.5)'; bgc.drawImage(img,(bw-iw*bs)/2,(bh-ih*bs)/2,iw*bs,ih*bs); bgc.filter='none';
+    g.save(); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high'; g.drawImage(bg,0,0,W,H); g.restore();
     const vh=W*ih/cw, vy=(H-vh)/2-30; g.drawImage(img,cx,0,cw,ih,0,vy,W,vh);
     g.textAlign='center'; g.textBaseline='alphabetic'; g.fillStyle='#fff';
     g.font=`800 70px ${SF}`; const tl=wrapText(g,o.title,W-140).slice(0,3); const top=vy-60-(tl.length-1)*88;

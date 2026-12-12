@@ -475,7 +475,10 @@ function shortEditor(el){
       <div style="text-align:center"><canvas width="1080" height="1920" style="width:min(100%,300px);aspect-ratio:9/16;border-radius:14px;background:#111;box-shadow:0 6px 20px rgba(0,0,0,.18)"></canvas><div class="help" style="font-size:13px;color:var(--sub)">미리보기</div></div></div>`;
   j.el=el; const v=el.querySelector('video'), cv=el.querySelector('canvas'), g=cv.getContext('2d'); let stopAt=null;
   const draw=()=>{ if(!v.videoWidth) return; try{ Enc.drawShort(g,1080,1920,v,v.videoWidth,v.videoHeight,v.currentTime,shortOpts(j)); }catch(e){} };
-  ['seeked','timeupdate','loadeddata'].forEach(ev=>v.addEventListener(ev,draw)); v.addEventListener('loadedmetadata',()=>{ v.currentTime=Math.min(j.B, j.A+3); });
+  ['seeked','loadeddata','pause'].forEach(ev=>v.addEventListener(ev,draw));
+  // 재생 중에는 영상 장면이 바뀔 때마다 그림 (requestVideoFrameCallback, 없으면 화면 새로 그릴 때마다)
+  const loop=()=>{ if(v.paused || !v.isConnected) return; draw(); if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(loop); else requestAnimationFrame(loop); };
+  v.addEventListener('play',loop); v.addEventListener('loadedmetadata',()=>{ v.currentTime=Math.min(j.B, j.A+3); });
   v.addEventListener('timeupdate',()=>{ if(stopAt!=null && v.currentTime>=stopAt){ v.pause(); stopAt=null; } });
   document.fonts.load('800 60px "Noto Sans KR"').then(draw).catch(()=>{});
   const show=()=>{ ['A','B'].forEach(k=>el.querySelector(`[data-edge="${k}"] [data-tc]`).textContent=fmt(j[k])); const len=j.B-j.A, p=el.querySelector('[data-len]');
