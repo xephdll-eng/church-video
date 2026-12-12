@@ -430,7 +430,7 @@ function capsFor(A,B){ const out=[];   // 자막: 한 줄 16자 안팎으로 나
     g.t.trim().split(/\s+/).forEach(w=>{ if((cur+' '+w).trim().length>16 && cur){ parts.push(cur); cur=w; } else cur=(cur+' '+w).trim(); }); if(cur) parts.push(cur);
     const tot=parts.reduce((x,p)=>x+p.length,0)||1; let t=g.s; parts.forEach(p=>{ const d=(g.e-g.s)*p.length/tot; out.push({s:t, e:t+d, t:p}); t+=d; }); });
   return out; }
-function shortOpts(j){ const d=$('fDate').value.split('-'); return {layout:'box', side:j.side, cropX:j.cropX, title:$('fTitle').value.trim(), sub:'진주갈릴리교회'+(d.length===3?` · ${+d[1]}월 ${+d[2]}일 주일예배`:''), caps:capsFor(j.A,j.B)}; }
+function shortOpts(j){ const d=$('fDate').value.split('-'); return {layout:'box', side:j.side, cropX:j.cropX, title:$('fTitle').value.trim(), sub:'진주갈릴리교회'+(d.length===3?` · ${+d[1]}월 ${+d[2]}일 주일예배`:''), caps:(j.caps||capsFor(j.A,j.B)).filter(c=>c.e>j.A && c.s<j.B)}; }
 function renderShortsCard(fresh){
   const box=$('reviews'); let el=$('shortCard');
   if(SET.shorts==='off' || !$('mkSermon').checked || !RECS.length){ if(el) el.remove(); return; }
@@ -454,7 +454,7 @@ function renderShortsCard(fresh){
   el.querySelector('#shManual').onclick=()=>pickShort({A:R.start.t+60, B:R.start.t+105});
 }
 function pickShort(c){
-  SHORT.job={kind:'short', label:'쇼츠 (세로 영상)', rec:sermonRec(), A:c.A, B:c.B, layout:'box', side:LS.get('shSide',0.15), cropX:LS.get('shCrop',0.5), short:true,
+  SHORT.job={caps:capsFor(c.A-30,c.B+30).map(x=>({s:r3(x.s),e:r3(x.e),t:x.t})), kind:'short', label:'쇼츠 (세로 영상)', rec:sermonRec(), A:c.A, B:c.B, layout:'box', side:LS.get('shSide',0.15), cropX:LS.get('shCrop',0.5), short:true,
     title:`${$('fTitle').value.trim()} #shorts`.slice(0,100), desc:fillTpl(SET.descS)+'\n\n#shorts', privacy:SET.privacy, playlist:LS.get('pl_short','')};
   renderShortsCard();
 }
@@ -472,8 +472,14 @@ function shortEditor(el){
       <div class="row" style="margin-top:10px"><div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option></select></div>
         <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">3단계에서 로그인하면 고를 수 있어요</div></div></div>
       <div class="actions" style="justify-content:flex-start"><button class="btn small" data-back>다른 후보 고르기</button><button class="btn small" data-off>쇼츠 안 만들기</button></div></div>
-      <div style="text-align:center"><canvas width="1080" height="1920" style="width:min(100%,300px);aspect-ratio:9/16;border-radius:14px;background:#111;box-shadow:0 6px 20px rgba(0,0,0,.18)"></canvas><div class="help" style="font-size:13px;color:var(--sub)">미리보기</div></div></div>`;
-  j.el=el; const v=el.querySelector('video'), cv=el.querySelector('canvas'), g=cv.getContext('2d'); let stopAt=null;
+      <div style="text-align:center"><canvas width="1080" height="1920" style="width:min(100%,300px);aspect-ratio:9/16;border-radius:14px;background:#111;box-shadow:0 6px 20px rgba(0,0,0,.18)"></canvas><div class="help" style="font-size:13px;color:var(--sub)">미리보기</div></div></div>
+    <details class="box" open data-capbox><summary>자막 싱크 맞추기</summary>
+      <p class="help" style="font-size:13.5px;color:var(--sub);margin:8px 0">자막이 통째로 빠르거나 느리면 <b>전체 옮기기</b>, 줄마다 다르면 <b>탭으로 맞추기</b>(재생하면서 다음 줄이 시작될 때마다 스페이스바)를 쓰세요. 글자도 고칠 수 있어요.</p>
+      <div class="actions" style="justify-content:flex-start;margin:0 0 8px"><b style="font-size:14px">전체 옮기기</b><button class="btn small" data-sh="-0.5">−0.5초</button><button class="btn small" data-sh="-0.1">−0.1초</button><button class="btn small" data-sh="0.1">+0.1초</button><button class="btn small" data-sh="0.5">+0.5초</button>
+        <span style="flex:1"></span><button class="btn small primary" data-tap>탭으로 맞추기 시작</button><button class="btn small" data-recap>자막 처음 상태로</button></div>
+      <div data-tapbar class="hidden" style="background:#fff7e8;border:1px solid #f0d9b5;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:15px"><b>다음 줄:</b> <span data-tapnext></span><div class="actions" style="justify-content:flex-start;margin-top:8px"><button class="btn primary" data-tapbtn>지금! (스페이스바)</button><button class="btn small" data-tapstop>그만하기</button></div></div>
+      <div data-caps style="max-height:340px;overflow:auto"></div></details>`;
+  j.el=el; const v=el.querySelector('video'), cv=el.querySelector('canvas'), g=cv.getContext('2d'); let stopAt=null; let capsReady=false;
   const draw=()=>{ if(!v.videoWidth) return; try{ Enc.drawShort(g,1080,1920,v,v.videoWidth,v.videoHeight,v.currentTime,shortOpts(j)); }catch(e){} };
   ['seeked','loadeddata','pause'].forEach(ev=>v.addEventListener(ev,draw));
   // 재생 중에는 영상 장면이 바뀔 때마다 그림 (requestVideoFrameCallback, 없으면 화면 새로 그릴 때마다)
@@ -482,7 +488,7 @@ function shortEditor(el){
   v.addEventListener('timeupdate',()=>{ if(stopAt!=null && v.currentTime>=stopAt){ v.pause(); stopAt=null; } });
   document.fonts.load('800 60px "Noto Sans KR"').then(draw).catch(()=>{});
   const show=()=>{ ['A','B'].forEach(k=>el.querySelector(`[data-edge="${k}"] [data-tc]`).textContent=fmt(j[k])); const len=j.B-j.A, p=el.querySelector('[data-len]');
-    p.textContent= len<5 ? '너무 짧아요' : len>180 ? '3분이 넘으면 쇼츠가 안 돼요' : `길이 ${Math.round(len)}초`; p.className='pill'+(len<5||len>180?' warn':''); el.querySelector('[data-cropf]').classList.toggle('hidden', !(j.side>0)); el.querySelector('[data-sidev]').textContent=Math.round(j.side*100)+'%'; draw(); };
+    p.textContent= len<5 ? '너무 짧아요' : len>180 ? '3분이 넘으면 쇼츠가 안 돼요' : `길이 ${Math.round(len)}초`; p.className='pill'+(len<5||len>180?' warn':''); if(capsReady) drawCaps(); el.querySelector('[data-cropf]').classList.toggle('hidden', !(j.side>0)); el.querySelector('[data-sidev]').textContent=Math.round(j.side*100)+'%'; draw(); };
   el.querySelectorAll('[data-edge]').forEach(e=>{ const k=e.dataset.edge;
     e.querySelector('[data-hear]').onclick=()=>{ if(k==='A'){ v.currentTime=Math.max(0,j.A); stopAt=j.A+8; } else { v.currentTime=Math.max(0,j.B-8); stopAt=j.B; } v.play(); };
     e.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{ j[k]=Math.max(0,Math.min(j.rec.s.dur, +(j[k]+ +b.dataset.d).toFixed(2))); show(); v.currentTime = k==='A'? j.A : Math.max(0,j.B-0.1); });
@@ -494,6 +500,38 @@ function shortEditor(el){
   pl.onchange=()=>{ j.playlist=pl.value; LS.set('pl_short', pl.value); }; j.plSel=pl; fillPlaylists();
   el.querySelector('[data-back]').onclick=()=>{ SHORT.job=null; renderShortsCard(); };
   el.querySelector('[data-off]').onclick=()=>{ SHORT.job=null; SHORT.st= SHORT.st==='ready'?'ready':SHORT.st; renderShortsCard(); };
+  // ----- 자막 싱크 -----
+  const capsBox=el.querySelector('[data-caps]'); let tapI=-1; capsReady=true;
+  const inRange=()=>j.caps.map((c,i)=>({c,i})).filter(x=>x.c.e>j.A-0.01 && x.c.s<j.B+0.01);
+  const fix=()=>{ j.caps.sort((a,b)=>a.s-b.s); for(let i=0;i<j.caps.length;i++){ const c=j.caps[i], n=j.caps[i+1]; c.s=r3(c.s); c.e=r3(Math.max(c.s+0.3, n? Math.min(c.e, n.s) : c.e)); } };
+  const drawCaps=()=>{ fix(); capsBox.innerHTML='';
+    inRange().forEach(({c,i})=>{ const r=document.createElement('div'); r.className='vrow'; r.dataset.ci=i; r.style.margin='4px 0';
+      r.innerHTML=`<b class="tc" style="font-size:14px;min-width:74px;font-variant-numeric:tabular-nums">${fmt(c.s)}</b><input type="text" style="flex:1;min-width:160px;padding:6px 8px">
+        <button class="btn small" data-a="play" title="이 줄부터 듣기">▶</button><button class="btn small" data-a="now" title="영상의 지금 위치를 이 줄의 시작으로">지금</button><button class="btn small" data-a="-">−0.1</button><button class="btn small" data-a="+">+0.1</button><button class="btn small" data-a="del" title="이 줄 지우기">✕</button>`;
+      const inp=r.querySelector('input'); inp.value=c.t; inp.oninput=()=>{ c.t=inp.value; draw(); };
+      r.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ const a=b.dataset.a;
+        if(a==='play'){ v.currentTime=Math.max(0,c.s-0.3); stopAt=Math.min(j.B,c.e+0.5); v.play(); return; }
+        if(a==='now'){ const t=v.currentTime, p=j.caps[i-1]; c.s=t; if(p && p.e>t) p.e=t; if(c.e<t+0.3) c.e=t+0.3; }
+        if(a==='-'||a==='+'){ const d=a==='-'?-0.1:0.1, p=j.caps[i-1]; c.s=Math.max(0,c.s+d); if(p && p.e>c.s) p.e=c.s; }
+        if(a==='del'){ const p=j.caps[i-1]; if(p) p.e=c.e; j.caps.splice(i,1); }
+        drawCaps(); draw(); });
+      capsBox.appendChild(r); }); hl(); };
+  let lastHl=-2; const hl=()=>{ const t=v.currentTime, k=j.caps.findIndex(c=>t>=c.s && t<c.e); if(k===lastHl) return; lastHl=k;
+    capsBox.querySelectorAll('.vrow').forEach(r=>{ const on=+r.dataset.ci===k; r.style.background=on?'#fff3dc':''; r.style.borderColor=on?'var(--brand)':''; if(on && !v.paused) r.scrollIntoView({block:'nearest'}); }); };
+  v.addEventListener('timeupdate',hl); v.addEventListener('seeked',hl);
+  el.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{ const d=+b.dataset.sh; j.caps.forEach(c=>{ c.s=Math.max(0,c.s+d); c.e=Math.max(c.s+0.3,c.e+d); }); drawCaps(); draw(); });
+  el.querySelector('[data-recap]').onclick=()=>{ j.caps=capsFor(j.A-30,j.B+30).map(x=>({s:r3(x.s),e:r3(x.e),t:x.t})); drawCaps(); draw(); };
+  // 탭으로 맞추기: 쇼츠 시작부터 재생, 다음 줄이 시작될 때마다 누르면 그 순간이 그 줄의 시작
+  const tapBar=el.querySelector('[data-tapbar]');
+  const tapShow=()=>{ const L=inRange(); const x=L[tapI]; if(!x){ tapEnd(); return; } el.querySelector('[data-tapnext]').textContent=`(${tapI+1}/${L.length}) ${x.c.t}`; };
+  const tap=()=>{ const L=inRange(); const x=L[tapI]; if(!x) return; const t=v.currentTime, p=j.caps[x.i-1]; x.c.s=t; if(p && (p.e>t || t-p.e<1.0)) p.e=t; if(x.c.e<t+0.3) x.c.e=t+0.3;
+    const nx=L[tapI+1]; if(nx && nx.c.s<t+0.3){ const sh=t+0.3-nx.c.s; for(let k=tapI+1;k<L.length;k++){ L[k].c.s+=sh; L[k].c.e+=sh; } }
+    tapI++; fix(); draw(); tapShow(); };
+  const key=e=>{ if(e.code==='Space' && tapI>=0 && !(e.target.matches && e.target.matches('input,textarea'))){ e.preventDefault(); tap(); } };
+  const tapEnd=()=>{ tapI=-1; tapBar.classList.add('hidden'); document.removeEventListener('keydown',key); v.pause(); drawCaps(); };
+  el.querySelector('[data-tap]').onclick=()=>{ tapI=0; tapBar.classList.remove('hidden'); tapShow(); document.addEventListener('keydown',key); stopAt=null; v.currentTime=Math.max(0,j.A-1); v.play(); };
+  el.querySelector('[data-tapbtn]').onclick=tap; el.querySelector('[data-tapstop]').onclick=tapEnd;
+  drawCaps();
   show();
 }
 
