@@ -476,7 +476,7 @@ function shortEditor(el){
     <details class="box" open data-capbox><summary>자막 싱크 맞추기</summary>
       <p class="help" style="font-size:13.5px;color:var(--sub);margin:8px 0">자막이 통째로 빠르거나 느리면 <b>전체 옮기기</b>, 줄마다 다르면 <b>탭으로 맞추기</b>(재생하면서 다음 줄이 시작될 때마다 스페이스바)를 쓰세요. 글자도 고칠 수 있어요.</p>
       <div class="actions" style="justify-content:flex-start;margin:0 0 8px"><b style="font-size:14px">전체 옮기기</b><button class="btn small" data-sh="-0.5">−0.5초</button><button class="btn small" data-sh="-0.1">−0.1초</button><button class="btn small" data-sh="0.1">+0.1초</button><button class="btn small" data-sh="0.5">+0.5초</button>
-        <span style="flex:1"></span><span class="pill" data-okcnt></span><button class="btn small primary" data-chk>한 줄씩 확인</button><button class="btn small primary" data-tap>탭으로 맞추기 시작</button><button class="btn small" data-undo disabled>되돌리기 (⌘Z)</button><button class="btn small" data-recap>자막 처음 상태로</button></div>
+        <span style="flex:1"></span><span class="pill" data-okcnt></span><button class="btn small primary" data-chk>한 줄씩 확인</button><button class="btn small primary" data-tap>탭으로 맞추기 시작</button><button class="btn small" data-addnow>+ 지금 위치에 줄 넣기</button><button class="btn small" data-undo disabled>되돌리기 (⌘Z)</button><button class="btn small" data-recap>자막 처음 상태로</button></div>
       <div data-tapbar class="hidden" style="background:#fff7e8;border:1px solid #f0d9b5;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:15px"><b>다음 줄:</b> <span data-tapnext></span><div class="help" style="font-size:13px;color:var(--sub)">목사님이 이 줄을 말하기 시작할 때 누르세요. 누르는 반응 시간(0.2초)은 알아서 빼요.</div><div class="actions" style="justify-content:flex-start;margin-top:8px"><button class="btn primary" data-tapbtn>지금! (스페이스바)</button><button class="btn small" data-tapback>한 줄 뒤로 (←)</button><button class="btn small" data-tapstop>그만하기</button></div></div>
       <div data-chkbar class="hidden" style="background:#eef7f1;border:1px solid #cfe7d8;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:15px"><b data-chkpos></b> 들은 대로 맞는지 확인하세요. 틀리면 아래 칸에서 고치고 Enter.
         <input type="text" data-chkin style="width:100%;margin-top:8px;font-size:16px">
@@ -510,22 +510,38 @@ function shortEditor(el){
   const snap=()=>{ j.undo.push(JSON.stringify(j.caps)); if(j.undo.length>300) j.undo.shift(); undoB.disabled=false; };
   const undo=()=>{ if(!j.undo.length) return; j.caps=JSON.parse(j.undo.pop()); undoB.disabled=!j.undo.length; if(tapI>0) tapI--; drawCaps(); draw(); if(tapI>=0) tapShow(); };
   undoB.onclick=undo; undoB.disabled=!j.undo.length;
+  el.querySelector('[data-addnow]').onclick=()=>{ const t=v.currentTime, n=j.caps.filter(c=>c.s>t).sort((a,b)=>a.s-b.s)[0]; const p=j.caps.find(c=>t>=c.s && t<c.e); if(p) p.e=t; addCap(t, n? Math.min(n.s-0.05, t+3) : t+2.5); };
   const inRange=()=>j.caps.map((c,i)=>({c,i})).filter(x=>x.c.e>j.A-0.01 && x.c.s<j.B+0.01);
   const fix=()=>{ j.caps.sort((a,b)=>a.s-b.s); for(let i=0;i<j.caps.length;i++){ const c=j.caps[i], n=j.caps[i+1]; c.s=r3(c.s); c.e=r3(Math.max(c.s+0.3, n? Math.min(c.e, n.s) : c.e)); } };
-  const drawCaps=()=>{ fix(); capsBox.innerHTML='';
-    inRange().forEach(({c,i})=>{ const r=document.createElement('div'); r.className='vrow'; r.dataset.ci=i; r.style.margin='4px 0';
+  // 말소리 크기 (파형): 빈 구간에 말소리가 있는지 보려고
+  const lvl=(a,b)=>{ const P=j.rec.s.peaks; if(!P) return 0; let x=0,n=0; for(let k=Math.floor(a*WF_RATE);k<Math.min(P.length,b*WF_RATE);k++){ x+=P[k]; n++; } return n?x/n:0; };
+  const baseLv=lvl(j.A,j.B)||1e-6;
+  let focusCap=null;
+  const addCap=(s,e,t='')=>{ snap(); const c={s:r3(Math.max(0,s)), e:r3(Math.max(s+0.5,e)), t, ok:false}; j.caps.push(c); focusCap=c; drawCaps(); draw(); };
+  const gapRow=(a,b)=>{ if(b-a<1.5) return; const loud=lvl(a,b)/baseLv; if(loud<0.45) return;
+    const r=document.createElement('div'); r.className='vrow'; r.style.cssText='margin:4px 0;border:1px dashed #e0b97a;background:#fffaf0';
+    r.innerHTML=`<span style="flex:1;font-size:13.5px;color:var(--warn)">⚠ 빈 구간 ${(b-a).toFixed(1)}초 · 말소리가 있어요 (자막이 빠졌을 수 있어요)</span><button class="btn small" data-g="play">▶ 듣기</button><button class="btn small primary" data-g="add">여기 줄 넣기</button>`;
+    r.querySelector('[data-g="play"]').onclick=()=>{ v.currentTime=Math.max(0,a-0.3); stopAt=b+0.3; v.play(); };
+    r.querySelector('[data-g="add"]').onclick=()=>{ addCap(a+0.05, b-0.05); v.currentTime=Math.max(0,a-0.3); stopAt=b+0.3; v.play(); };
+    capsBox.appendChild(r); };
+  const drawCaps=()=>{ fix(); capsBox.innerHTML=''; const RL=inRange();
+    if(RL.length) gapRow(j.A, RL[0].c.s); else gapRow(j.A, j.B);
+    RL.forEach(({c,i},q)=>{ const r=document.createElement('div'); r.className='vrow'; r.dataset.ci=i; r.style.margin='4px 0';
       const warn=suspect(c,i); if(c.ok){ r.style.background='#eef7f1'; r.style.borderColor='#9fd0b2'; }
       r.innerHTML=`<button class="btn small" data-a="ok" title="확인했으면 누르기" style="min-width:34px;${c.ok?'background:var(--ok);color:#fff;border-color:var(--ok)':''}">${c.ok?'✓':warn?'⚠':'·'}</button><b class="tc" style="font-size:14px;min-width:74px;font-variant-numeric:tabular-nums" ${warn&&!c.ok?`title="${warn}"`:''}>${fmt(c.s)}</b><input type="text" style="flex:1;min-width:160px;padding:6px 8px">
-        <button class="btn small" data-a="play" title="이 줄부터 듣기">▶</button><button class="btn small" data-a="now" title="영상의 지금 위치를 이 줄의 시작으로">지금</button><button class="btn small" data-a="-">−0.1</button><button class="btn small" data-a="+">+0.1</button><button class="btn small" data-a="del" title="이 줄 지우기">✕</button>`;
-      const inp=r.querySelector('input'); inp.value=c.t; inp.onfocus=()=>snap(); inp.oninput=()=>{ c.t=inp.value; c.ok=true; draw(); }; inp.onchange=()=>drawCaps();
+        <button class="btn small" data-a="play" title="이 줄부터 듣기">▶</button><button class="btn small" data-a="now" title="영상의 지금 위치를 이 줄의 시작으로">지금</button><button class="btn small" data-a="-">−0.1</button><button class="btn small" data-a="+">+0.1</button><button class="btn small" data-a="add" title="이 줄 뒤에 새 줄 넣기">+</button><button class="btn small" data-a="del" title="이 줄 지우기">✕</button>`;
+      const inp=r.querySelector('input'); inp.value=c.t; inp.oninput=()=>{ if(!inp._snap){ snap(); inp._snap=true; } c.t=inp.value; c.ok=true; draw(); }; inp.onchange=()=>drawCaps();
       r.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ const a=b.dataset.a;
         if(a==='play'){ v.currentTime=Math.max(0,c.s-0.3); stopAt=Math.min(j.B,c.e+0.5); v.play(); return; }
         snap(); if(a==='ok'){ c.ok=!c.ok; drawCaps(); return; }
         if(a==='now'){ const t=v.currentTime, p=j.caps[i-1]; c.s=t; if(p && p.e>t) p.e=t; if(c.e<t+0.3) c.e=t+0.3; }
         if(a==='-'||a==='+'){ const d=a==='-'?-0.1:0.1, p=j.caps[i-1]; c.s=Math.max(0,c.s+d); if(p && p.e>c.s) p.e=c.s; }
         if(a==='del'){ const p=j.caps[i-1]; if(p) p.e=c.e; j.caps.splice(i,1); }
+        if(a==='add'){ const n=j.caps[i+1]; const s=c.e+0.05, e=n? Math.max(s+0.5, Math.min(n.s-0.05, s+3)) : s+2.5; addCap(s,e); return; }
         drawCaps(); draw(); });
-      capsBox.appendChild(r); }); hl();
+      capsBox.appendChild(r);
+      if(c===focusCap){ setTimeout(()=>{ inp.focus(); r.scrollIntoView({block:'nearest'}); },0); focusCap=null; }
+      gapRow(c.e, q<RL.length-1 ? RL[q+1].c.s : j.B); }); hl();
     const L=inRange(), n=L.filter(x=>x.c.ok).length, oc=el.querySelector('[data-okcnt]'); oc.textContent=`확인 ${n}/${L.length}`; oc.className='pill'+(n<L.length?' warn':''); };
   // 의심되는 줄: 말한 시간에 비해 글자가 너무 많거나 적음, 같은 문장 반복 (Whisper가 지어내는 경우가 많음)
   const suspect=(c,i)=>{ const n=nrm(c.t).length, d=Math.max(0.3,c.e-c.s), cps=n/d;
