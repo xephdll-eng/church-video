@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="96Lab">
+<title>곡 보관함</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#f6f2ec; --card:#fff; --ink:#2b2420; --sub:#7a6f66; --line:#e6ddd2; --brand:#86530B; --brand2:#a8691a; --soft:#f3e9dc; --ok:#2f8a57; --bad:#b23b3b; --warn:#a86a12; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:16px;line-height:1.55}
+  button,input,select{font:inherit;color:inherit}
+  header{padding:14px 16px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{margin:0;font-size:18px;font-weight:800;flex:1} header h1 span{color:var(--brand)}
+  header a{color:var(--sub);font-size:14px;text-decoration:none}
+  main{max-width:880px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:14px}
+  h2{font-size:17px;margin:0 0 6px} .sub{color:var(--sub);font-size:14px;margin:0 0 12px}
+  input[type=text],input[type=url],select{width:100%;padding:11px 12px;border:1px solid #d9cbb9;border-radius:10px;background:#fff;font-size:16px}
+  label{font-size:13.5px;color:var(--sub);display:block;margin:10px 0 4px}
+  .btn{border:1px solid #d9cbb9;background:#fff;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:700;text-decoration:none;display:inline-block;text-align:center;color:inherit;white-space:nowrap}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.sm{padding:6px 10px;font-size:13.5px;border-radius:8px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .grow{flex:1;min-width:200px}
+  .msg{font-size:14.5px;margin-top:8px;min-height:20px} .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+  .hidden{display:none!important}
+  .song{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .song:first-child{border-top:0}
+  .song .t{flex:1;min-width:0} .song .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .song .t small{color:var(--sub);font-size:13px}
+  .badge{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-right:4px;background:var(--soft);color:var(--brand)}
+  .badge.old{background:#fbefd9;color:var(--warn)} .badge.same{background:#e2f3e9;color:var(--ok)}
+  .drop{border:2px dashed #d3bfa6;border-radius:12px;padding:22px;text-align:center;color:var(--sub);cursor:pointer;background:#fffdf9}
+  .drop.over{border-color:var(--brand);background:var(--soft)}
+  .bar{height:8px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:10px} .bar i{display:block;height:100%;background:var(--brand);width:0}
+  .note{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+  .empty{color:var(--sub);font-size:14.5px;padding:8px 0}
+  footer{text-align:center;color:var(--sub);font-size:13px;padding:8px 16px 28px}
+</style>
+</head>
+<body>
+<header><h1><span>진주갈릴리교회</span> 곡 보관함</h1><a href="./">← 영상 도우미</a></header>
+<main>
+  <div class="card" id="acct">
+    <h2>교회 구글 계정으로 로그인</h2>
+    <p class="sub">한 번 받은 결단송·찬양 파일은 교회 구글 드라이브의 "영상도우미 곡 보관함" 폴더에 모아 둬요. 같은 계정이면 방송실이든 집이든 같은 보관함이 보여요. 이 도우미는 자기가 넣은 파일만 볼 수 있고, 드라이브의 다른 파일은 보지 못해요.</p>
+    <div class="row"><button class="btn primary" id="signIn">구글 계정으로 로그인</button><span id="acctMsg" class="msg" style="margin:0"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>곡 찾기</h2>
+    <p class="sub">주보에 있는 곡 제목을 넣으세요. 보관함에서 먼저 찾고, 없으면 찬양 자료 블로그에서 찾을 수 있게 도와드려요.</p>
+    <div class="row"><input type="text" id="q" class="grow" placeholder="예: 주 예수 나의 산 소망" autocomplete="off"><button class="btn primary" id="go">보관함에서 찾기</button></div>
+    <div class="msg" id="findMsg"></div>
+    <div id="found"></div>
+
+    <div id="web" class="hidden">
+      <div class="note"><b>보관함에 없어요.</b> 아래 버튼으로 찾아서 <b>와이드 PPT(이름 끝이 _Wide.PPT)</b>를 받은 뒤, 받은 파일을 아래 칸에 끌어다 놓으세요. 다음부터는 보관함에서 바로 찾아요.</div>
+      <div class="row" style="margin-top:10px"><a class="btn" id="wBlog" target="_blank" rel="noopener">블로그에서 찾기</a><a class="btn" id="wGoogle" target="_blank" rel="noopener">구글로 찾기 (블로그 안)</a></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>보관함에 넣기</h2>
+    <div class="drop" id="drop">받은 파일(PPT·PPTX·PDF·그림)을 여기에 끌어다 놓거나 눌러서 고르세요<input type="file" id="file" class="hidden" accept=".ppt,.pptx,.pdf,.jpg,.jpeg,.png,.nwc,.zip"></div>
+    <div id="addForm" class="hidden">
+      <label for="aTitle">곡 제목 (주보에 적히는 그대로)</label><input type="text" id="aTitle">
+      <div class="row">
+        <div class="grow"><label for="aKind">종류</label><select id="aKind"><option>결단송</option><option>여는 찬양</option><option>파송의 노래</option><option>성가대 찬양</option><option>기타</option></select></div>
+        <div class="grow"><label for="aSrc">받은 글 주소 (출처, 선택)</label><input type="url" id="aSrc" placeholder="https://cwy0675.tistory.com/…"></div>
+      </div>
+      <div id="aWarn" class="note hidden"></div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="aSave">보관함에 저장</button><button class="btn" id="aCancel">취소</button><span id="aName" style="color:var(--sub);font-size:13.5px"></span></div>
+      <div class="bar hidden" id="aBar"><i></i></div>
+    </div>
+    <div class="msg" id="addMsg"></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2 class="grow" style="margin:0">보관함 전체 <span id="count" style="color:var(--sub);font-weight:500;font-size:14px"></span></h2><input type="text" id="filter" placeholder="목록에서 찾기" style="max-width:240px"><button class="btn sm" id="reload">새로고침</button></div>
+    <div id="all" style="margin-top:8px"><div class="empty">로그인하면 보관함 목록이 보여요.</div></div>
+  </div>
+  <p class="sub" style="text-align:center">찬양 자료 출처: <a href="https://cwy0675.tistory.com/" target="_blank" rel="noopener" style="color:var(--brand)">Praise &amp; Worship Service (cwy0675.tistory.com)</a> · 자료는 교회 안 예배용으로만, 받은 그대로 써 주세요 (CC BY-NC-ND).</p>
+</main>
+<footer>진주갈릴리교회 곡 보관함 · 만든 곳 96Lab</footer>
+
+<script src="config.js"></script>
+<script src="songs.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clientId=(()=>{ try{ const s=JSON.parse(localStorage.getItem('gcw_set')||'{}'); if(s.client) return s.client.trim(); }catch(e){} return (window.CONFIG&&CONFIG.GOOGLE_CLIENT_ID)||''; })();
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB';
+const fmtBadge=f=>f==='ppt'?'<span class="badge old">예전 PPT</span>':f?`<span class="badge">${esc(f.toUpperCase())}</span>`:'';
+const isWide=n=>/wide/i.test(n||'');
+
+function setMsg(el, text, cls){ el.className='msg'+(cls?' '+cls:''); el.textContent=text||''; }
+function needLogin(){ if(SONGS.signedIn) return false; setMsg($('findMsg'),'먼저 위에서 교회 구글 계정으로 로그인해 주세요.','bad'); $('acct').scrollIntoView({behavior:'smooth'}); return true; }
+function onErr(e, el){ setMsg(el, e.message||String(e), 'bad'); if(e.code==='auth') acctUi(); }
+
+function acctUi(){ const ok=SONGS.signedIn; $('signIn').textContent= ok?'다른 계정':'구글 계정으로 로그인'; setMsg($('acctMsg'), ok?'로그인됐어요.':'', ok?'ok':''); }
+$('signIn').onclick=async()=>{ try{ await SONGS.signIn(); acctUi(); await renderAll(true); if($('q').value.trim()) doFind(); }catch(e){ onErr(e,$('acctMsg')); } };
+SONGS.prepare(clientId).then(ok=>{ if(!ok) setMsg($('acctMsg'),'구글 클라이언트 ID가 없어요. 영상 도우미의 ⚙ 설정을 확인해 주세요.','bad'); }).catch(e=>onErr(e,$('acctMsg')));
+
+function songRow(s, opts={}){
+  const d=document.createElement('div'); d.className='song';
+  const sameTag = opts.score!=null ? (opts.score>=0.9?'<span class="badge same">같은 곡</span>':`<span class="badge">비슷한 곡 ${Math.round(opts.score*100)}%</span>`) : '';
+  d.innerHTML=`<div class="t"><b title="${esc(s.name)}">${esc(s.title)}</b><small>${sameTag}${fmtBadge(s.fmt)}${isWide(s.name)?'<span class="badge">와이드</span>':''}<span class="badge">${esc(s.kind||'곡')}</span> ${kb(s.size)} · ${esc((s.created||'').slice(0,10))}</small></div>
+    <button class="btn sm" data-a="get">받기</button>${opts.manage?'<button class="btn sm" data-a="ren">제목 고치기</button><button class="btn sm" data-a="del">지우기</button>':''}`;
+  d.querySelector('[data-a=get]').onclick=async e=>{ const b=e.target; b.disabled=true; b.textContent='받는 중…';
+    try{ const blob=await SONGS.download(s.id); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=s.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),30000); b.textContent='받기'; }
+    catch(err){ b.textContent='다시 받기'; alert(err.message); } b.disabled=false; };
+  if(opts.manage){
+    d.querySelector('[data-a=ren]').onclick=async()=>{ const t=prompt('곡 제목 (주보에 적히는 그대로)', s.title); if(!t||t.trim()===s.title) return;
+      try{ await SONGS.rename(s.id, t.trim()); await renderAll(true); }catch(err){ alert(err.message); } };
+    let armed=0; const del=d.querySelector('[data-a=del]');
+    del.onclick=async()=>{ if(Date.now()-armed>4000){ armed=Date.now(); del.textContent='한 번 더 누르면 지워요'; setTimeout(()=>{ if(Date.now()-armed>=4000) del.textContent='지우기'; },4100); return; }
+      try{ await SONGS.remove(s.id); await renderAll(true); }catch(err){ alert(err.message); } };
+  }
+  return d;
+}
+
+async function doFind(){
+  const q=$('q').value.trim(); $('found').innerHTML=''; $('web').classList.add('hidden');
+  if(!q){ setMsg($('findMsg'),'곡 제목을 넣어 주세요.','bad'); return; }
+  if(needLogin()) return;
+  setMsg($('findMsg'),'보관함에서 찾는 중…');
+  try{
+    const r=await SONGS.find(q);
+    const L=SONGS.searchLinks(q); $('wBlog').href=L.blog; $('wGoogle').href=L.google;
+    if(!r.length){ setMsg($('findMsg'),''); $('web').classList.remove('hidden'); $('aTitle').value=q; return; }
+    const best=r[0].score>=0.9;
+    setMsg($('findMsg'), best?'보관함에 있어요.':'똑같은 제목은 없고 비슷한 곡이 있어요. 맞는 곡이 없으면 아래에서 웹으로 찾아 주세요.', best?'ok':'warn');
+    r.forEach(s=>$('found').appendChild(songRow(s,{score:s.score})));
+    if(!best){ $('web').classList.remove('hidden'); $('aTitle').value=q; }
+  }catch(e){ onErr(e,$('findMsg')); }
+}
+$('go').onclick=doFind; $('q').addEventListener('keydown',e=>{ if(e.key==='Enter') doFind(); });
+
+/* 넣기 */
+let pick=null;
+const drop=$('drop');
+drop.onclick=()=>$('file').click();
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop',e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) choose(f); });
+$('file').onchange=e=>{ const f=e.target.files[0]; if(f) choose(f); e.target.value=''; };
+async function choose(f){
+  pick=f; setMsg($('addMsg'),''); $('addForm').classList.remove('hidden');
+  if(!$('aTitle').value.trim() || !$('q').value.trim()) $('aTitle').value=SONGS.titleFromFile(f.name);
+  $('aName').textContent=f.name+' · '+kb(f.size);
+  const fmt=await SONGS.sniff(f); const w=$('aWarn'); w.classList.add('hidden');
+  const notes=[];
+  if(fmt==='ppt') notes.push('예전 PowerPoint(.ppt) 형식이에요. 보관함에는 그대로 저장돼요. 나중에 주일 PPT에 자동으로 끼워 넣을 때는 .pptx가 필요해서, 가능하면 PowerPoint에서 열어 "다른 이름으로 저장 → PowerPoint 프레젠테이션(.pptx)"으로 바꿔서 넣어 주세요.');
+  if(/\.pptx?$/i.test(f.name) && !isWide(f.name)) notes.push('이름에 "Wide"가 없어요. 교회 PPT는 16:9라서 블로그 글에 와이드 PPT(_Wide.PPT)가 있으면 그걸 받는 게 좋아요.');
+  if(notes.length){ w.innerHTML=notes.map(esc).join('<br><br>'); w.classList.remove('hidden'); }
+  $('aTitle').focus();
+}
+$('aCancel').onclick=()=>{ pick=null; $('addForm').classList.add('hidden'); setMsg($('addMsg'),''); };
+$('aSave').onclick=async()=>{
+  if(!pick) return; if(!SONGS.signedIn){ setMsg($('addMsg'),'먼저 위에서 교회 구글 계정으로 로그인해 주세요.','bad'); return; }
+  const title=$('aTitle').value.trim(); if(!title){ setMsg($('addMsg'),'곡 제목을 넣어 주세요.','bad'); return; }
+  try{
+    const same=(await SONGS.find(title,1))[0];
+    if(same && same.score>=0.97 && !confirm(`보관함에 "${same.title}"이(가) 이미 있어요. 그래도 하나 더 넣을까요?`)) return;
+    $('aSave').disabled=true; $('aBar').classList.remove('hidden'); const bar=$('aBar').firstElementChild;
+    setMsg($('addMsg'),'보관함에 올리는 중…');
+    await SONGS.add(pick,{title, kind:$('aKind').value, source:$('aSrc').value.trim()}, p=>bar.style.width=Math.round(p*100)+'%');
+    setMsg($('addMsg'),`"${title}"을(를) 보관함에 저장했어요. 다음부터는 보관함에서 바로 찾아요.`,'ok');
+    pick=null; $('addForm').classList.add('hidden'); $('aBar').classList.add('hidden'); $('aSrc').value='';
+    await renderAll(true); if($('q').value.trim()) doFind();
+  }catch(e){ onErr(e,$('addMsg')); }
+  $('aSave').disabled=false;
+};
+
+/* 전체 목록 */
+let ALL=[];
+async function renderAll(force){
+  if(!SONGS.signedIn) return;
+  try{ ALL=await SONGS.list(force); }catch(e){ $('all').innerHTML=`<div class="empty bad">${esc(e.message)}</div>`; return; }
+  drawAll();
+}
+function drawAll(){
+  const f=SONGS.norm($('filter').value); const box=$('all'); box.innerHTML='';
+  const rows=f?ALL.filter(s=>s.key.includes(f)):ALL;
+  $('count').textContent=`${ALL.length}곡`+(f?` 중 ${rows.length}곡`:'');
+  if(!rows.length){ box.innerHTML=`<div class="empty">${ALL.length?'맞는 곡이 없어요.':'아직 비어 있어요. 위에서 곡을 찾아 넣으면 여기에 쌓여요.'}</div>`; return; }
+  rows.forEach(s=>box.appendChild(songRow(s,{manage:true})));
+}
+$('filter').oninput=drawAll; $('reload').onclick=()=>{ if(needLogin()) return; renderAll(true); };
+
+const q0=new URLSearchParams(location.search).get('q'); if(q0) $('q').value=q0;
+</script>
+</body>
+</html>
