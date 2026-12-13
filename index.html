@@ -732,7 +732,7 @@ async function makeJob(j, up, save){
     const intro=j.intro ? await createImageBitmap(gq(j.intro)) : null;
     if(j.short){ try{ await document.fonts.load('800 60px "Noto Sans KR"'); await document.fonts.load('500 40px "Noto Sans KR"'); }catch(e){} }
     const r=await Enc.make({file:j.rec.s.file, A:j.A, B:j.B, intro, introSec:j.short?0:+SET.intro, xfade:+SET.xf, endFade:j.short?0.6:+SET.end, short:j.short?shortOpts(j):null, bitrate:+SET.qual, fps:SET.fps, signal:RUN,
-      onProgress:(p,t)=>{ bar('make').style.width=(p*100).toFixed(1)+'%'; j.box.querySelector('[data-st="make"]').lastChild.textContent=t; }});
+      onProgress:(p,t)=>{ if(p!=null) bar('make').style.width=(p*100).toFixed(1)+'%'; j.box.querySelector('[data-st="make"]').lastChild.textContent=t; }});
     bar('make').parentElement.classList.add('ok'); jst(j,'make','ok',`영상 만들기 끝 (${(r.blob.size/1048576).toFixed(0)}MB · 초당 ${Math.round(r.fps*100)/100}프레임)`);
     const fname= j.kind==='short' ? ((GEN.win.introInfo('intro3')||{}).out||'설교')+'_쇼츠' : (GEN.win.introInfo(j.kind==='sermon'?'intro3':'intro'+part())||{}).out || j.kind;
     if(save) dl(r.blob, fname+'.mp4');

@@ -53,28 +53,28 @@ const Enc = (()=>{
   // 창을 내려도 느려지지 않게: 짧은 기다림은 타이머 대신 MessageChannel, 인코더 대기는 dequeue 이벤트
   const tick=()=>new Promise(r=>{ const c=new MessageChannel(); c.port1.onmessage=()=>{ c.port1.close(); r(); }; c.port2.postMessage(0); });
   const sleep=()=>tick();
-  const drained=(codec, max)=>new Promise(r=>{ if(codec.encodeQueueSize<=max) return r(); if('ondequeue' in codec){ const h=()=>{ if(codec.encodeQueueSize<=max){ codec.removeEventListener('dequeue',h); r(); } }; codec.addEventListener('dequeue',h); } else tick().then(r); });
+  const drained=(codec, max)=>new Promise(r=>{ if(codec.encodeQueueSize<=max) return r(); let to=null; if('ondequeue' in codec){ const h=()=>{ if(codec.encodeQueueSize<=max){ codec.removeEventListener('dequeue',h); clearTimeout(to); r(); } }; codec.addEventListener('dequeue',h); to=setTimeout(()=>{ codec.removeEventListener('dequeue',h); r(); }, 1000); } else tick().then(r); });   // 1초 넘게 소식이 없으면 일단 넘어가서 오류를 확인
 
   /* ---------- 2) 원본 영상 프레임 꺼내기 (원하는 시각의 프레임을 차례로) ---------- */
-  async function frameSource(file, V, A, B, fps){
+  async function frameSource(file, V, A, B, fps, sw){
     const L=V.list; let k0=0;
     for(let i=0;i<L.length;i++){ if(L[i].key && L[i].t<=A+0.001) k0=i; if(L[i].dts>A+1) break; }
     let k1=L.length; for(let i=k0;i<L.length;i++){ if(L[i].dts>B+1.5){ k1=i; break; } }
     const feed=readSeq(file, L.slice(k0,k1));
-    const ready=[]; let fed=0, outN=0, done=false, flushed=false, err=null, wake=null;
+    const ready=[]; let fed=0, outN=0, done=false, flushed=false, err=null, wake=null, lim=6;   // lim: 결과를 기다리며 미리 넣어 둘 조각 수 (해독기마다 달라서 늘려 감)
     const dec=new VideoDecoder({ output:f=>{ outN++; ready.push(f); ready.sort((a,b)=>a.timestamp-b.timestamp); if(wake){ const w=wake; wake=null; w(); } }, error:e=>{ err=e; if(wake){ const w=wake; wake=null; w(); } } });
-    let cfg={...V.cfg, hardwareAcceleration:'prefer-hardware'};
+    let cfg={...V.cfg, hardwareAcceleration: sw?'prefer-software':'prefer-hardware'};
     if(!(await VideoDecoder.isConfigSupported(cfg)).supported) cfg={...V.cfg};
     if(!(await VideoDecoder.isConfigSupported(cfg)).supported) throw new Error('이 컴퓨터의 크롬이 녹화 영상 형식('+V.cfg.codec+')을 읽지 못해요.');
     dec.configure(cfg);
-    const waitOut=()=>new Promise(r=>{ wake=r; setTimeout(()=>{ if(wake===r){ wake=null; r(); } }, 200); });
+    const waitOut=()=>new Promise(r=>{ wake=()=>r(true); const me=wake; setTimeout(()=>{ if(wake===me){ wake=null; r(false); } }, 200); });
     return {
       async get(tUs){                       // tUs(마이크로초)에 보여야 할 프레임
         const half=1e6/fps/2;
         while(!(ready.length && ready[ready.length-1].timestamp>tUs+half)){
           if(err) throw err;
           if(done){ if(!flushed){ flushed=true; await dec.flush(); continue; } break; }
-          if(fed-outN>=6){ await waitOut(); continue; }
+          if(fed-outN>=lim){ const got=await waitOut(); if(!got && lim<64) lim+=4; if(got || fed-outN>=lim) continue; }   // 몇 장을 모아야 내보내는 해독기도 있어서, 소식이 없으면 더 넣어 줌
           const n=await feed.next(); if(n.done){ done=true; continue; }
           dec.decode(new EncodedVideoChunk({type:n.value.x.key?'key':'delta', timestamp:Math.round(n.value.x.t*1e6), duration:Math.round(n.value.x.d*1e6), data:n.value.data})); fed++;
           if(dec.decodeQueueSize>4) await waitOut();
@@ -258,14 +258,19 @@ const Enc = (()=>{
     enc.configure(vcfg);
     const cv=new OffscreenCanvas(W,H), g=cv.getContext('2d',{alpha:false});
     const fit=(img,iw,ih,alpha)=>{ if(!img||alpha<=0) return; const sc=Math.min(W/iw,H/ih), w=iw*sc, h=ih*sc; g.globalAlpha=alpha; g.drawImage(img,(W-w)/2,(H-h)/2,w,h); g.globalAlpha=1; };
-    const src=await frameSource(file, idx.V, A, B, fps);
+    let src=await frameSource(file, idx.V, A, B, fps), swTried=false;
+    const getFrame=async tUs=>{ for(;;){ let to; const r=await Promise.race([src.get(tUs), new Promise(res=>to=setTimeout(()=>res('stall'),45000))]); clearTimeout(to);
+        if(r!=='stall') return r;
+        if(swTried) throw new Error('원본 영상 읽기가 멈췄어요. 멈추기 후 다시 해 보거나, 크롬을 다시 켜고 해 주세요.');
+        swTried=true; try{ src.close(); }catch(e){} say(null,'원본 영상 읽기가 느려서 다른 방식으로 다시 읽는 중…');
+        src=await frameSource(file, idx.V, Math.max(A, tUs/1e6-1), B, fps, true); } };   // 하드웨어 해독기가 멈추면 소프트웨어로 한 번 다시
     const t0=performance.now();
     try{
       for(let n=0;n<N;n++){
         if(n%15===0){ stop(); if(verr) throw verr; }
         const t=n/fps; g.fillStyle='#000'; g.fillRect(0,0,W,H);
         if(t<D && job.intro) fit(job.intro, job.intro.width, job.intro.height, 1);
-        if(t>=lead){ const f=await src.get(Math.round((A+t-lead)*1e6)); const k=X>0&&t<D ? (t-lead)/X : 1;
+        if(t>=lead){ const f=await getFrame(Math.round((A+t-lead)*1e6)); const k=X>0&&t<D ? (t-lead)/X : 1;
           if(f){ if(job.short) drawShort(g, W, H, f, f.displayWidth, f.displayHeight, A+t-lead, job.short); else fit(f, f.displayWidth, f.displayHeight, k); } }
         if(EF>0 && t>L-EF){ g.globalAlpha=1-Math.max(0,(L-t)/EF); g.fillStyle='#000'; g.fillRect(0,0,W,H); g.globalAlpha=1; }
         const vf=new VideoFrame(cv,{timestamp:Math.round(t*1e6), duration:Math.round(1e6/fps)});
