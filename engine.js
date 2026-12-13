@@ -297,15 +297,28 @@ async function ensurePeaks(s){
   s.peaks=p; return p;
 }
 /* 성가대 찬양 찾기: 설교 시작 앞 15분 안에서 소리가 2~10분 동안 끊이지 않는 가장 마지막 덩어리 (반주 시작 ~ 합창 끝) */
-function findChoir(s, before){
+function findChoir(s, before, segs){
   const P=s.peaks; if(!P) return null;
   const t0=Math.max(0, before-15*60), t1=Math.max(0, before-5);
-  const q=quietRuns(s, t0, t1, 1.5);         // 1.5초 넘게 조용한 곳 = 곡 사이 경계
+  const q=quietRuns(s, t0, t1, 1.5);         // 1.5초 넘게 조용한 곳 = 곡·순서 사이 경계
   const cuts=[t0, ...q.flatMap(r=>[r[0], r[1]]), t1];
-  const runs=[]; for(let i=0;i+1<cuts.length;i+=2){ const a=cuts[i], b=cuts[i+1]; if(b-a>=120 && b-a<=600) runs.push([a,b]); }
-  if(!runs.length) return null;
-  const [a,b]=runs[runs.length-1];
-  return {start:r3(Math.max(0,a-0.3)), end:r3(Math.min(s.dur, b+1.5))};
+  const runs=[]; for(let i=0;i+1<cuts.length;i+=2){ const a=cuts[i], b=cuts[i+1]; if(b-a>=90 && b-a<=900) runs.push([a,b]); }
+  // 뒤에서부터: 덩어리 안에 대표기도·성경봉독(말)이 붙어 있으면 마지막 말이 끝난 뒤부터가 성가대
+  for(let k=runs.length-1;k>=0;k--){
+    let [a,b]=runs[k]; const why=[];
+    if(segs && segs.length){ const ns=choirStartAfterSpeech(s, a, b, segs); if(ns>a+1){ a=ns; why.push('앞의 기도·성경봉독 빼고'); } }
+    if(b-a>=90 && b-a<=600) return {start:r3(Math.max(0,a-0.3)), end:r3(Math.min(s.dur, b+1.5)), why};
+  }
+  return null;
+}
+/* 말(기도·성경봉독·광고)은 받아 적은 글자가 촘촘하고(1초에 3.5글자 넘게), 노래는 띄엄띄엄. 기도는 '…이름으로 기도합니다'로 끝남.
+   덩어리 [a,b]에서 끝 60초 앞까지 중 마지막 '말'이 끝난 곳을 찾아 그다음 작은 틈을 성가대 시작으로 */
+function choirStartAfterSpeech(s, a, b, segs){
+  const isSpeech=g=>{ const n=nrm(g.t), d=Math.max(0.5,g.e-g.s); return (n.length>=6 && n.length/d>=3.5) || RE_PRAY.test(n) || RE_PRAY2.test(n); };
+  const sp=segs.filter(g=>g.s>=a-1 && g.e<=b-60 && isSpeech(g)); if(!sp.length) return a;
+  const last=sp[sp.length-1].e;
+  const q=quietRuns(s, last, Math.min(b-60, last+10), 0.4);
+  return q.length ? q[0][1]-0.2 : last+0.3;
 }
 
 /* ---------- 쇼츠 후보 ---------- */

@@ -402,10 +402,11 @@ async function analyse(){
       stage('stEnd', wantS ? (R.end?'ok':'bad') : '', wantS ? (R.end?`설교 끝 ${fmt(R.end.t,false)}`:'설교 끝을 못 찾았어요 (검수 화면에서 직접 정해요)') : null);
     }
     if(wantC){ stage('stChoir','run'); const s=CR.s;
-      let c = CR.role==='both' ? (R.start && !R.start.guess ? findChoir(s, R.start.t) : null)
+      const heard=[...(HEARD[s.id]||new Map()).values()].sort((x,y)=>x.s-y.s);
+      let c = CR.role==='both' ? (R.start && !R.start.guess ? findChoir(s, R.start.t, heard) : null)
                                : (findChoir(s, s.dur+5) || {start:0, end:r3(s.dur), guess:true});   // 성가대만 따로 녹화한 파일: 마지막 곡 덩어리, 없으면 파일 전체
       R.choir=c;
-      stage('stChoir', c?'ok':'bad', c?`성가대 찬양 ${fmt(c.start,false)} ~ ${fmt(c.end,false)}${c.guess?' (파일 전체 · 확인해 주세요)':''}`:'성가대 찬양을 못 찾았어요 (검수 화면에서 직접 정해요)'); }
+      stage('stChoir', c?'ok':'bad', c?`성가대 찬양 ${fmt(c.start,false)} ~ ${fmt(c.end,false)}${c.guess?' (파일 전체 · 확인해 주세요)':''}${c.why&&c.why.length?' ('+c.why.join(', ')+')':''}`:'성가대 찬양을 못 찾았어요 (검수 화면에서 직접 정해요)'); }
     bar.style.width='100%'; m.className='msg ok'; m.textContent='다 됐어요. 검수 화면으로 넘어가요.';
   }catch(e){ console.warn(e);
     m.className='msg bad';
