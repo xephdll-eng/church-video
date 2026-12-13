@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="96Lab">
+<title>주일 PPT 만들기</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#f6f2ec; --card:#fff; --ink:#2b2420; --sub:#7a6f66; --line:#e6ddd2; --brand:#86530B; --soft:#f3e9dc; --ok:#2f8a57; --bad:#b23b3b; --warn:#a86a12; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:16px;line-height:1.55}
+  button,input,select,textarea{font:inherit;color:inherit}
+  header{padding:14px 16px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{margin:0;font-size:18px;font-weight:800;flex:1} header h1 span{color:var(--brand)}
+  header a{color:var(--sub);font-size:14px;text-decoration:none}
+  main{max-width:1100px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:14px}
+  h2{font-size:17px;margin:0 0 6px} .sub{color:var(--sub);font-size:14px;margin:0 0 12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .drop{border:2px dashed #d3bfa6;border-radius:12px;padding:18px;text-align:center;color:var(--sub);cursor:pointer;background:#fffdf9;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .drop.over{border-color:var(--brand);background:var(--soft)} .drop.done{border-style:solid;border-color:var(--ok);color:var(--ink)}
+  .drop b{font-size:15px} .drop small{font-size:13px}
+  label{font-size:13.5px;color:var(--sub);display:block;margin:0 0 4px}
+  input[type=text],select,textarea{width:100%;padding:9px 11px;border:1px solid #d9cbb9;border-radius:9px;background:#fff;font-size:15.5px}
+  textarea{min-height:120px;resize:vertical;line-height:1.6}
+  .f{margin-bottom:12px} .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap} .row>.f{flex:1;min-width:150px}
+  .btn{border:1px solid #d9cbb9;background:#fff;border-radius:10px;padding:10px 16px;cursor:pointer;font-weight:700;white-space:nowrap}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff} .btn:disabled{opacity:.5;cursor:default}
+  .msg{font-size:14.5px;margin-top:8px;min-height:20px} .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+  .hint{font-size:12.5px;color:var(--sub);margin-top:3px}
+  .pill{display:inline-block;font-size:12.5px;font-weight:700;border-radius:6px;padding:1px 8px;background:var(--soft);color:var(--brand)}
+  .pill.ok{background:#e2f3e9;color:var(--ok)} .pill.bad{background:#fbe5e5;color:var(--bad)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px} @media (max-width:860px){ .two{grid-template-columns:1fr} }
+  .pic{width:100%;border:1px solid var(--line);border-radius:10px;cursor:zoom-in;display:block} .pic.big{cursor:zoom-out}
+  .stick{position:sticky;top:10px}
+  .rep div{padding:5px 0;border-top:1px solid var(--line);font-size:14.5px} .rep div:first-child{border-top:0}
+  .hidden{display:none!important}
+  footer{text-align:center;color:var(--sub);font-size:13px;padding:8px 16px 28px}
+</style>
+</head>
+<body>
+<header><h1><span>진주갈릴리교회</span> 주일 PPT 만들기 <span class="pill">시험판</span></h1><a href="songs.html" target="_blank">곡 보관함</a><a href="./">영상 도우미</a></header>
+<main>
+  <div class="card">
+    <h2>① 지난주 PPT와 이번 주 주보를 넣어 주세요</h2>
+    <p class="sub">지난주 PPT를 틀로 써서, 매주 바뀌는 부분만 주보 내용으로 바꿔요. 디자인과 매주 같은 슬라이드(사도신경, 파송의 노래 등)는 그대로예요.</p>
+    <div class="grid">
+      <div class="drop" id="dTpl"><b>지난주 PPT (.pptx)</b><small>끌어다 놓거나 눌러서 고르세요</small><input type="file" id="fTpl" class="hidden" accept=".pptx"></div>
+      <div class="drop" id="dBul"><b>주보 안쪽 면 사진</b><small>예배 순서가 있는 면</small><input type="file" id="fBul" class="hidden" accept="image/*"></div>
+    </div>
+    <div class="msg" id="m1"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="align-items:center"><h2 style="flex:1;margin:0">곡 보관함 연결</h2><span id="acctMsg" class="msg" style="margin:0"></span><button class="btn" id="signIn">교회 구글 계정으로 로그인</button></div>
+    <p class="sub" style="margin:6px 0 0">찬송가와 결단송 악보를 곡 보관함에서 가져와요. 로그인하지 않으면 지난주 곡이 그대로 남아요.</p>
+  </div>
+
+  <div class="card hidden" id="formCard">
+    <h2>② 확인하고 고쳐 주세요</h2>
+    <p class="sub"><b>한 글자만 틀려도 예배 화면에 그대로 나와요.</b> 오른쪽 주보 사진과 한 글자씩 비교해 주세요.</p>
+    <div class="two">
+      <div>
+        <div class="row">
+          <div class="f" style="max-width:150px"><label>예배 날짜</label><input type="text" id="vDate" placeholder="2026-12-20"></div>
+          <div class="f"><label>설교 제목</label><input type="text" id="vTitle"></div>
+        </div>
+        <div class="row">
+          <div class="f"><label>설교 본문 (설교 슬라이드에 들어가요)</label><input type="text" id="vSRef" placeholder="눅 2:8-14"></div>
+          <div class="f" style="max-width:180px"><label>설교자</label><input type="text" id="vPreacher" placeholder="조영광"></div>
+        </div>
+        <div class="row">
+          <div class="f"><label>대표기도 1부</label><input type="text" id="vP1" placeholder="황금숙 권사"></div>
+          <div class="f"><label>대표기도 2부</label><input type="text" id="vP2" placeholder="황동수 장로"></div>
+        </div>
+        <div class="row">
+          <div class="f"><label>찬양 1부 곡명</label><input type="text" id="vPr1"></div>
+          <div class="f"><label>찬양 2부 곡명</label><input type="text" id="vPr2"></div>
+        </div>
+        <div class="row">
+          <div class="f" style="max-width:120px"><label>찬송 (장)</label><input type="text" id="vHymn" inputmode="numeric"></div>
+          <div class="f"><label>찬송 악보</label><div id="hymnSt" class="hint" style="margin-top:9px">—</div></div>
+        </div>
+        <div class="row">
+          <div class="f"><label>결단송 (봉헌 및 결단)</label><input type="text" id="vSong"></div>
+          <div class="f"><label>결단송 악보</label><select id="songSel"><option value="">—</option></select><div id="songSt" class="hint"></div></div>
+        </div>
+        <div class="f"><label>성경봉독 본문 주소</label><input type="text" id="vRef" placeholder="눅 2:8-14 (신 89p)"><div class="hint" id="refHint"></div></div>
+        <div class="f"><label>성경봉독 본문 (한 줄에 한 절, 절 번호부터 · 절마다 한 장씩 만들어요)</label><textarea id="vVerses" placeholder="8 그 지역에 목자들이 밤에 밖에서 자기 양 떼를 지키더니&#10;9 주의 사자가 곁에 서고 …"></textarea><div class="hint">성경 앱이나 사이트에서 복사해 붙여 넣으세요. 비워 두면 절 슬라이드는 지난주 그대로예요.</div></div>
+        <div class="row">
+          <div class="f" style="max-width:120px"><label>교독문 번호</label><input type="text" id="vGyoNo" inputmode="numeric"></div>
+          <div class="f"><label>교독문 제목</label><input type="text" id="vGyoTitle" placeholder="구주강림(2)"></div>
+        </div>
+        <div class="f"><label>교독문 본문 (한 줄씩: 인도자 → 다같이 → 인도자 …, 두 줄이 한 장)</label><textarea id="vGyo" style="min-height:180px"></textarea><div class="hint" id="gyoHint">주보 아래 교독문 칸을 사진에서 읽어 넣었어요. 띄어쓰기와 글자가 자주 틀려요 — 꼭 고쳐 주세요.</div></div>
+      </div>
+      <div><div class="stick"><img id="bulPic" class="pic" alt="주보"><div class="hint">사진을 누르면 크게 보여요.</div></div></div>
+    </div>
+    <div class="row" style="margin-top:6px"><button class="btn primary" id="make">③ 주일 PPT 만들기</button><span id="m3" class="msg" style="margin:0"></span></div>
+    <div class="rep" id="rep" style="margin-top:10px"></div>
+  </div>
+  <iframe id="gen" src="thumb.html" style="position:absolute;left:-9999px;width:1200px;height:900px;border:0" title="주보 읽기" aria-hidden="true"></iframe>
+</main>
+<footer>진주갈릴리교회 주일 PPT 만들기 · 만든 곳 96Lab</footer>
+
+<script src="config.js"></script>
+<script src="zip.js"></script>
+<script src="pptgen.js"></script>
+<script src="songs.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=(el,t,c)=>{ el.className='msg'+(c?' '+c:''); el.textContent=t||''; };
+const clientId=(()=>{ try{ const s=JSON.parse(localStorage.getItem('gcw_set')||'{}'); if(s.client) return s.client.trim(); }catch(e){} return (window.CONFIG&&CONFIG.GOOGLE_CLIENT_ID)||''; })();
+let TPL=null, TPLNAME='', BUL=null, SONGLIST=[];
+
+/* 로그인 */
+function acctUi(){ const ok=SONGS.signedIn; $('signIn').textContent= ok?'다른 계정':'교회 구글 계정으로 로그인'; say($('acctMsg'), ok?'연결됐어요':'', ok?'ok':''); }
+SONGS.prepare(clientId).then(()=>{ acctUi(); }).catch(e=>say($('acctMsg'),e.message,'bad'));
+$('signIn').onclick=async()=>{ try{ await SONGS.signIn(); acctUi(); lookHymn(); lookSong(); }catch(e){ say($('acctMsg'),e.message,'bad'); } };
+
+/* 파일 넣기 */
+function dropper(box, input, cb){ box.onclick=()=>input.click(); input.onchange=e=>{ const f=e.target.files[0]; if(f) cb(f); e.target.value=''; };
+  ['dragenter','dragover'].forEach(ev=>box.addEventListener(ev,e=>{ e.preventDefault(); box.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev=>box.addEventListener(ev,e=>{ e.preventDefault(); box.classList.remove('over'); }));
+  box.addEventListener('drop',e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) cb(f); }); }
+dropper($('dTpl'),$('fTpl'),async f=>{
+  if(!/\.pptx$/i.test(f.name)){ say($('m1'),'지난주 PPT는 .pptx 파일이어야 해요. (예전 .ppt면 PowerPoint에서 .pptx로 저장해 주세요)','bad'); return; }
+  try{ const buf=await f.arrayBuffer(); const d=await PPT.Deck.open(buf); const R=PPT.analyse(d);
+    const miss=[['교독문',R.gyo],['찬송',R.hymn],['대표기도',R.prayer&&R.prayer.length],['성경봉독',R.vtitle!=null],['설교',R.sermon!=null],['결단송',R.song]].filter(x=>!x[1]).map(x=>x[0]);
+    TPL=buf; TPLNAME=f.name; const box=$('dTpl'); box.classList.add('done'); box.querySelector('small').textContent=`${f.name} · ${d.slides().length}장`;
+    say($('m1'), miss.length?`지난주 PPT에서 ${miss.join(', ')} 자리를 찾지 못했어요. 그 부분은 바꾸지 못해요.`:'지난주 PPT에서 바꿀 자리를 모두 찾았어요.', miss.length?'warn':'ok');
+  }catch(e){ say($('m1'),'PPT를 열지 못했어요: '+e.message,'bad'); }
+});
+dropper($('dBul'),$('fBul'),async f=>{
+  const box=$('dBul'); box.querySelector('small').textContent='주보를 읽는 중… (30초쯤 걸려요)'; $('bulPic').src=URL.createObjectURL(f);
+  try{ const w=$('gen').contentWindow; for(let i=0;i<100 && !(w.ocrBulletin); i++) await new Promise(r=>setTimeout(r,200));
+    if(!w.ocrBulletin) throw new Error('주보 읽기 도구를 불러오지 못했어요. 주소(https://…)로 열었는지 확인해 주세요.');
+    const B=await w.ocrBulletin(f, t=>box.querySelector('small').textContent=t); BUL=B; fillForm(B);
+    box.classList.add('done'); box.querySelector('small').textContent=`${f.name} · 다 읽었어요`; $('formCard').classList.remove('hidden');
+  }catch(e){ box.querySelector('small').textContent='읽지 못했어요'; say($('m1'),e.message,'bad'); $('formCard').classList.remove('hidden'); }
+});
+$('bulPic').onclick=()=>{ $('bulPic').classList.toggle('big'); $('bulPic').parentElement.classList.toggle('stick'); };
+
+/* 주보에서 읽은 줄 → 칸 */
+function fillForm(B){
+  const S=B.sunday||{}, rows=(B._rows||[]).map(r=>r.split(' / ').map(x=>x.trim()));
+  const flat=rows.map(r=>r.join(' ').replace(/\s+/g,' ').trim());
+  const rowOf=re=>rows.find(r=>re.test(r[0].replace(/\s/g,'')));
+  $('vDate').value=B.date||''; $('vTitle').value=S.title||''; $('vSRef').value=S.verse||''; $('vPreacher').value=S.preacher||'';
+  $('vPr1').value=S.song1||''; $('vPr2').value=S.song2||S.song1||'';
+  const g=flat.map(t=>/교\s*독\s*문\s*(\d{1,3})\s*번[.,\s]*(.*)$/.exec(t)).find(Boolean);
+  if(g){ $('vGyoNo').value=g[1]; $('vGyoTitle').value=g[2].replace(/\s*다\s*함\s*께\s*$/,'').replace(/\s+\(/,'(').trim(); }
+  const h=rowOf(/^찬송/)||rows.find(r=>/^\d{1,3}\s*장$/.test(r[1]||''));
+  const hn=h && /(\d{1,3})\s*장/.exec(h.join(' ')); $('vHymn').value=hn?hn[1]:'';
+  const rd=rowOf(/성경봉독|봉독/); if(rd){ const m=/([가-힣]{1,2}\s*\d+\s*:\s*[\d\-~]+)\s*(\(([신구])\s*(\d+)[^)]*\))?/.exec(rd[1]||rd.join(' ')); if(m) $('vRef').value=m[1].replace(/\s*:\s*/,':')+(m[3]?` (${m[3]} ${m[4].replace(/0$/,'')}p)`:''); }
+  const sg=rowOf(/봉헌|결단/); $('vSong').value=sg?(sg[1]||'').trim():'';
+  const pr=flat.join(' '); const p1=/1\s*부\s*([가-힣]{2,4})\s*(권사|장로|집사|안수집사)/.exec(pr), p2=/2\s*부\s*([가-힣]{2,4})\s*(권사|장로|집사|안수집사)/.exec(pr);
+  $('vP1').value=p1?`${p1[1]} ${p1[2]}`:''; $('vP2').value=p2?`${p2[1]} ${p2[2]}`:'';
+  // 교독문 본문: "교독문 N번" 줄 다음부터
+  const gi=flat.findIndex(t=>/교\s*독\s*문\s*\d+\s*번/.test(t)); const lastGi=flat.map((t,i)=>/교\s*독\s*문\s*\d+\s*번/.test(t)?i:-1).filter(i=>i>=0).pop();
+  if(lastGi!=null && lastGi>=0) $('vGyo').value=rows.slice(lastGi+1).map(r=>r.filter(Boolean).join(' ').replace(/\s+/g,' ').trim()).filter(t=>t.length>3).join('\n');
+  checkRef(); lookHymn(); lookSong();
+}
+function checkRef(){ const r=PPT.parseRef($('vRef').value); $('refHint').textContent= r ? `슬라이드에는 "${PPT.refTitle(r)}" / "${PPT.refHead(r)}"로 들어가요.` : $('vRef').value.trim()?'이 형식은 읽지 못해요. 예: 눅 2:8-14 (신 89p)':''; }
+$('vRef').oninput=checkRef;
+
+/* 보관함에서 곡 찾기 */
+let hymnFile=null, hymnT=0, songT=0;
+async function lookHymn(){ const n=parseInt($('vHymn').value,10); const st=$('hymnSt'); hymnFile=null;
+  if(!n){ st.textContent='—'; return; } if(!SONGS.signedIn){ st.innerHTML='<span class="pill">로그인하면 찾아요</span>'; return; }
+  st.textContent='찾는 중…'; const my=++hymnT;
+  try{ const r=await SONGS.findHymn(n); if(my!==hymnT) return; hymnFile=r.find(x=>x.fmt!=='ppt')||r[0]||null;
+    st.innerHTML= hymnFile ? (hymnFile.fmt==='ppt'?`<span class="pill bad">예전 .ppt라 넣을 수 없어요</span>`:`<span class="pill ok">새찬송가 ${n}장 있어요</span>`) : `<span class="pill bad">보관함에 ${n}장이 없어요</span>`; }
+  catch(e){ st.textContent=e.message; } }
+async function lookSong(){ const t=$('vSong').value.trim(), sel=$('songSel'), st=$('songSt'); sel.innerHTML='<option value="">(지난주 곡 그대로)</option>';
+  if(!t){ st.textContent=''; return; } if(!SONGS.signedIn){ st.textContent='로그인하면 찾아요'; return; }
+  st.textContent='찾는 중…'; const my=++songT;
+  try{ SONGLIST=(await SONGS.find(t,6)).filter(s=>s.kind!=='찬송가'); if(my!==songT) return;
+    SONGLIST.forEach((s,i)=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=`${s.title} (${s.score>=0.9?'같은 곡':'비슷함 '+Math.round(s.score*100)+'%'})${s.fmt==='ppt'?' · 예전 .ppt':''}`; sel.appendChild(o); });
+    if(SONGLIST[0] && SONGLIST[0].score>=0.9 && SONGLIST[0].fmt!=='ppt') sel.value=SONGLIST[0].id;
+    st.innerHTML= SONGLIST.length ? (sel.value?'':'맞는 곡을 골라 주세요') : `보관함에 없어요. <a href="songs.html?q=${encodeURIComponent(t)}" target="_blank" style="color:var(--brand)">곡 보관함에서 찾아 넣기</a> → 넣은 뒤 <a href="#" id="reSong" style="color:var(--brand)">다시 찾기</a>`; }
+  catch(e){ st.textContent=e.message; } }
+document.addEventListener('click',e=>{ if(e.target.id==='reSong'){ e.preventDefault(); SONGS.list(true).then(lookSong); } });
+let dl; $('vHymn').oninput=()=>{ clearTimeout(dl); dl=setTimeout(lookHymn,400); }; $('vSong').oninput=()=>{ clearTimeout(dl); dl=setTimeout(lookSong,500); };
+
+/* 만들기 */
+async function openSong(id, label){ const blob=await SONGS.download(id); const head=new Uint8Array(await blob.slice(0,4).arrayBuffer());
+  if(head[0]!==0x50||head[1]!==0x4B) throw new Error(`${label}: 예전 .ppt 형식이라 넣을 수 없어요. PowerPoint에서 .pptx로 저장해 보관함에 다시 넣어 주세요.`);
+  return PPT.Deck.open(await blob.arrayBuffer()); }
+$('make').onclick=async()=>{
+  if(!TPL){ say($('m3'),'먼저 지난주 PPT를 넣어 주세요.','bad'); return; }
+  $('make').disabled=true; $('rep').innerHTML=''; const pre=[];
+  try{
+    say($('m3'),'만드는 중…');
+    const src={};
+    if(hymnFile && hymnFile.fmt!=='ppt'){ try{ say($('m3'),'찬송 악보 가져오는 중…'); src.hymn=await openSong(hymnFile.id,'찬송'); }catch(e){ pre.push({ok:false,t:e.message}); } }
+    const sid=$('songSel').value; if(sid){ try{ say($('m3'),'결단송 악보 가져오는 중…'); src.song=await openSong(sid,'결단송'); }catch(e){ pre.push({ok:false,t:e.message}); } }
+    const deck=await PPT.Deck.open(TPL);
+    const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+    const rep=PPT.fill(deck,{ gyoNo:$('vGyoNo').value.trim(), gyoTitle:$('vGyoTitle').value.trim(), gyoLines:lines('vGyo'), hymnNo:$('vHymn').value.trim(),
+      prayer1:$('vP1').value, prayer2:$('vP2').value, readRef:$('vRef').value, verses:lines('vVerses'), praise1:$('vPr1').value, praise2:$('vPr2').value,
+      title:$('vTitle').value, sermonRef:$('vSRef').value, preacher:$('vPreacher').value, songTitle:$('vSong').value.trim() }, src);
+    say($('m3'),'파일로 묶는 중…');
+    const blob=await deck.build(); const date=($('vDate').value||'').replace(/\D/g,'')||'주일';
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${date}_주일오전예배.pptx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    say($('m3'),`다 만들었어요 (${deck.slides().length}장). 다운로드 폴더를 확인하고, 아래 ⚠ 표시된 곳은 PowerPoint에서 직접 고쳐 주세요.`,'ok');
+    $('rep').innerHTML=[...pre,...rep].map(r=>`<div>${r.ok===true?'✓':r.ok===false?'⚠':'•'} ${esc(r.t)}</div>`).join('');
+  }catch(e){ console.error(e); say($('m3'),'만들지 못했어요: '+e.message,'bad'); }
+  $('make').disabled=false;
+};
+</script>
+</body>
+</html>
