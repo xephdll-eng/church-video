@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="author" content="96Lab">
+<title>홈페이지 등록 도우미</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#f6f2ec; --ink:#2b2420; --sub:#7a6f66; --line:#e6ddd2; --brand:#86530B; --soft:#f3e9dc; }
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR','Malgun Gothic',sans-serif;line-height:1.65}
+  header{padding:14px 16px;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center} header h1{margin:0;font-size:18px;flex:1} header h1 span{color:var(--brand)} header a{color:var(--sub);font-size:14px;text-decoration:none}
+  main{max-width:760px;margin:0 auto;padding:16px} .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+  h2{font-size:17px;margin:0 0 8px} ol{padding-left:22px;margin:0} li{margin:6px 0}
+  .bm{display:inline-block;background:var(--brand);color:#fff;font-weight:800;padding:12px 20px;border-radius:12px;text-decoration:none;cursor:grab;font-size:17px}
+  .sub{color:var(--sub);font-size:14px} code{background:var(--soft);padding:1px 6px;border-radius:5px}
+  footer{text-align:center;color:var(--sub);font-size:13px;padding:8px 16px 28px}
+</style>
+</head>
+<body>
+<header><h1><span>진주갈릴리교회</span> 홈페이지 등록 도우미</h1><a href="./">← 영상 도우미</a></header>
+<main>
+  <div class="card">
+    <h2>처음 한 번: 북마크 만들기</h2>
+    <p>아래 갈색 버튼을 크롬 <b>북마크바로 끌어다 놓으세요.</b> (북마크바가 안 보이면 Ctrl+Shift+B, 맥은 ⌘+Shift+B)</p>
+    <p style="text-align:center;margin:18px 0"><a class="bm" id="bm" href="#" onclick="alert('누르지 말고 북마크바로 끌어다 놓아 주세요.');return false;">갈릴리 채우기</a></p>
+    <p class="sub">북마크는 관리자 아이디나 비밀번호를 저장하지 않아요. 이미 로그인한 관리자 화면에서 칸만 채워요.</p>
+  </div>
+  <div class="card">
+    <h2>매주: 설교 영상을 올린 뒤</h2>
+    <ol>
+      <li>영상 도우미의 설교 영상 완료 칸에서 <b>홈페이지 등록 정보 복사</b>를 눌러요.</li>
+      <li>홈페이지 관리자 → 예배 → 주일예배 → <b>등록하기</b>를 열어요.</li>
+      <li>북마크바의 <b>갈릴리 채우기</b>를 누르면 날짜, 제목, 설교자, 본문, 영상보기(유튜브 주소), 사진(썸네일)이 채워져요. 붙여 넣는 칸이 뜨면 Ctrl+V (맥은 ⌘+V) 하세요.</li>
+      <li>한 번 확인하고 <b>등록</b>을 눌러요.</li>
+    </ol>
+  </div>
+</main>
+<footer>진주갈릴리교회 홈페이지 등록 도우미 · 만든 곳 96Lab</footer>
+<script>
+fetch('hp-fill.js?'+Date.now()).then(r=>r.text()).then(src=>{
+  const code=src.replace(/\/\*[\s\S]*?\*\//g,'').split('\n').filter(l=>!/^\s*\/\//.test(l)).map(l=>l.trim()).join(' ');
+  const a=document.getElementById('bm'); a.href='javascript:'+encodeURIComponent(code); a.onclick=e=>{ e.preventDefault(); alert('누르지 말고 북마크바로 끌어다 놓아 주세요.'); };
+});
+</script>
+</body>
+</html>
