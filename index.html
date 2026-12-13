@@ -383,7 +383,9 @@ async function analyse(){
     if(GEN.failed) throw new Error(location.protocol==='file:' ? 'FILE' : '썸네일 도구를 불러오지 못했어요. 새로고침해 주세요.');
     // 주보 읽기와 소리 살펴보기를 동시에
     const ocr=(async()=>{ stage('stOcr','run'); const miss=await readBulletin(BFILE); stage('stOcr', 'ok', miss.length?`주보 읽기 · 썸네일 만들기 (못 읽은 칸: ${miss.join(', ')})`:'주보 읽기 · 썸네일 만들기 끝'); })();
-    const pk=(async()=>{ stage('stPeaks','run'); for(const r of RECS) await ensurePeaks(r.s); stage('stPeaks', RECS.every(r=>r.s.peaks)?'ok':'bad'); })();
+    // 소리 크기는 실제로 쓰는 파일만 (설교 시작점이 필요하면 설교 파일, 성가대를 만들면 성가대 파일)
+    const useRecs=[...new Set([ (wantS || (wantC && CR.role==='both')) ? SR : null, wantC ? CR : null ].filter(Boolean))];
+    const pk=(async()=>{ stage('stPeaks','run', useRecs.length?'소리 크기 살펴보기':'소리 크기 살펴보기 (안 함)'); for(const r of useRecs) await ensurePeaks(r.s); stage('stPeaks', useRecs.every(r=>r.s.peaks)?'ok':'bad'); })();
     await Promise.all([ocr, pk]); bar.style.width='15%';
     R={start:null, end:null, choir:null};
     const needS = wantS || (wantC && CR.role==='both');        // 한 파일이면 성가대도 설교 시작을 기준으로 찾음
