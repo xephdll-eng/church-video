@@ -43,18 +43,18 @@
 <header><h1><span>진주갈릴리교회</span> 주일 PPT 만들기 <span class="pill">시험판</span></h1><a href="songs.html" target="_blank">곡 보관함</a><a href="./">영상 도우미</a></header>
 <main>
   <div class="card">
-    <h2>① 지난주 PPT와 이번 주 주보를 넣어 주세요</h2>
-    <p class="sub">지난주 PPT를 틀로 써서, 매주 바뀌는 부분만 주보 내용으로 바꿔요. 디자인과 매주 같은 슬라이드(사도신경, 파송의 노래 등)는 그대로예요.</p>
+    <div class="row" style="align-items:center"><h2 style="flex:1;margin:0">곡 보관함 연결</h2><span id="acctMsg" class="msg" style="margin:0"></span><button class="btn" id="signIn">교회 구글 계정으로 로그인</button></div>
+    <p class="sub" style="margin:6px 0 0">지난주 PPT, 찬송가, 결단송 악보를 곡 보관함에서 가져오고, 만든 PPT는 다음 주를 위해 보관함에 저장해요.</p>
+  </div>
+
+  <div class="card">
+    <h2>① 이번 주 주보 사진을 넣어 주세요</h2>
+    <p class="sub">지난주 PPT를 틀로 써서, 매주 바뀌는 부분만 주보 내용으로 바꿔요. 지난주 PPT는 로그인하면 보관함에서 자동으로 불러와요 (처음 한 번만 직접 넣어 주세요).</p>
     <div class="grid">
       <div class="drop" id="dTpl"><b>지난주 PPT (.pptx)</b><small>끌어다 놓거나 눌러서 고르세요</small><input type="file" id="fTpl" class="hidden" accept=".pptx"></div>
       <div class="drop" id="dBul"><b>주보 안쪽 면 사진</b><small>예배 순서가 있는 면</small><input type="file" id="fBul" class="hidden" accept="image/*"></div>
     </div>
     <div class="msg" id="m1"></div>
-  </div>
-
-  <div class="card">
-    <div class="row" style="align-items:center"><h2 style="flex:1;margin:0">곡 보관함 연결</h2><span id="acctMsg" class="msg" style="margin:0"></span><button class="btn" id="signIn">교회 구글 계정으로 로그인</button></div>
-    <p class="sub" style="margin:6px 0 0">찬송가와 결단송 악보를 곡 보관함에서 가져와요. 로그인하지 않으면 지난주 곡이 그대로 남아요.</p>
   </div>
 
   <div class="card hidden" id="formCard">
@@ -116,20 +116,37 @@ let TPL=null, TPLNAME='', BUL=null, SONGLIST=[];
 
 /* 로그인 */
 function acctUi(){ const ok=SONGS.signedIn; $('signIn').textContent= ok?'다른 계정':'교회 구글 계정으로 로그인'; say($('acctMsg'), ok?'연결됐어요':'', ok?'ok':''); }
-SONGS.prepare(clientId).then(()=>{ acctUi(); }).catch(e=>say($('acctMsg'),e.message,'bad'));
-$('signIn').onclick=async()=>{ try{ await SONGS.signIn(); acctUi(); lookHymn(); lookSong(); }catch(e){ say($('acctMsg'),e.message,'bad'); } };
+SONGS.prepare(clientId).then(()=>{ acctUi(); loadLatestTpl(); }).catch(e=>say($('acctMsg'),e.message,'bad'));
+$('signIn').onclick=async()=>{ try{ await SONGS.signIn(); acctUi(); loadLatestTpl(); lookHymn(); lookSong(); }catch(e){ say($('acctMsg'),e.message,'bad'); } };
 
 /* 파일 넣기 */
 function dropper(box, input, cb){ box.onclick=()=>input.click(); input.onchange=e=>{ const f=e.target.files[0]; if(f) cb(f); e.target.value=''; };
   ['dragenter','dragover'].forEach(ev=>box.addEventListener(ev,e=>{ e.preventDefault(); box.classList.add('over'); }));
   ['dragleave','drop'].forEach(ev=>box.addEventListener(ev,e=>{ e.preventDefault(); box.classList.remove('over'); }));
   box.addEventListener('drop',e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) cb(f); }); }
+const TPL_KIND='주일 PPT 틀';
+async function useTpl(buf, name, how){
+  const d=await PPT.Deck.open(buf); const R=PPT.analyse(d);
+  const miss=[['교독문',R.gyo],['찬송',R.hymn],['대표기도',R.prayer&&R.prayer.length],['성경봉독',R.vtitle!=null],['설교',R.sermon!=null],['결단송',R.song]].filter(x=>!x[1]).map(x=>x[0]);
+  TPL=buf; TPLNAME=name; const box=$('dTpl'); box.classList.add('done'); box.querySelector('b').textContent= how==='auto'?'지난주 PPT (보관함에서 자동으로)':'지난주 PPT';
+  box.querySelector('small').textContent=`${name} · ${d.slides().length}장 · 다른 파일로 바꾸려면 끌어다 놓으세요`;
+  say($('m1'), miss.length?`지난주 PPT에서 ${miss.join(', ')} 자리를 찾지 못했어요. 그 부분은 바꾸지 못해요.`:(how==='auto'?'곡 보관함에 저장된 지난주 PPT를 불러왔어요. 주보 사진만 넣으면 돼요.':'지난주 PPT에서 바꿀 자리를 모두 찾았어요.'), miss.length?'warn':'ok');
+}
+/* 곡 보관함에 저장해 둔 가장 최근 틀을 불러옴 */
+async function loadLatestTpl(){ if(!SONGS.signedIn || TPL) return;
+  try{ const t=(await SONGS.list(true)).filter(s=>s.kind===TPL_KIND).sort((a,b)=>String(b.created).localeCompare(String(a.created)))[0]; if(!t) { say($('m1'),'처음 한 번은 지난주 PPT를 넣어 주세요. 그다음부터는 만든 PPT를 보관함에 저장해 두고 자동으로 불러와요.','warn'); return; }
+    $('dTpl').querySelector('small').textContent='보관함에서 지난주 PPT를 불러오는 중…'; await useTpl(await (await SONGS.download(t.id)).arrayBuffer(), t.name, 'auto'); }
+  catch(e){ say($('m1'),'보관함에서 지난주 PPT를 불러오지 못했어요: '+e.message,'warn'); } }
+/* 다음 주에 쓸 틀로 보관함에 저장 (최근 4개만 남김) */
+async function saveTpl(blob, name){ if(!SONGS.signedIn) return false;
+  await SONGS.add(new File([blob], name, {type:blob.type}), {title:name.replace(/\.pptx$/i,''), kind:TPL_KIND});
+  const old=(await SONGS.list(true)).filter(s=>s.kind===TPL_KIND).sort((a,b)=>String(b.created).localeCompare(String(a.created))).slice(4);
+  for(const o of old) try{ await SONGS.remove(o.id); }catch(e){}
+  return true; }
 dropper($('dTpl'),$('fTpl'),async f=>{
   if(!/\.pptx$/i.test(f.name)){ say($('m1'),'지난주 PPT는 .pptx 파일이어야 해요. (예전 .ppt면 PowerPoint에서 .pptx로 저장해 주세요)','bad'); return; }
-  try{ const buf=await f.arrayBuffer(); const d=await PPT.Deck.open(buf); const R=PPT.analyse(d);
-    const miss=[['교독문',R.gyo],['찬송',R.hymn],['대표기도',R.prayer&&R.prayer.length],['성경봉독',R.vtitle!=null],['설교',R.sermon!=null],['결단송',R.song]].filter(x=>!x[1]).map(x=>x[0]);
-    TPL=buf; TPLNAME=f.name; const box=$('dTpl'); box.classList.add('done'); box.querySelector('small').textContent=`${f.name} · ${d.slides().length}장`;
-    say($('m1'), miss.length?`지난주 PPT에서 ${miss.join(', ')} 자리를 찾지 못했어요. 그 부분은 바꾸지 못해요.`:'지난주 PPT에서 바꿀 자리를 모두 찾았어요.', miss.length?'warn':'ok');
+  try{ const buf=await f.arrayBuffer(); await useTpl(buf, f.name, 'drop');
+    if(SONGS.signedIn) saveTpl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}), f.name).catch(()=>{});
   }catch(e){ say($('m1'),'PPT를 열지 못했어요: '+e.message,'bad'); }
 });
 dropper($('dBul'),$('fBul'),async f=>{
@@ -176,7 +193,7 @@ async function lookHymn(){ const n=parseInt($('vHymn').value,10); const st=$('hy
 async function lookSong(){ const t=$('vSong').value.trim(), sel=$('songSel'), st=$('songSt'); sel.innerHTML='<option value="">(지난주 곡 그대로)</option>';
   if(!t){ st.textContent=''; return; } if(!SONGS.signedIn){ st.textContent='로그인하면 찾아요'; return; }
   st.textContent='찾는 중…'; const my=++songT;
-  try{ SONGLIST=(await SONGS.find(t,6)).filter(s=>s.kind!=='찬송가'); if(my!==songT) return;
+  try{ SONGLIST=(await SONGS.find(t,6)).filter(s=>s.kind!=='찬송가' && s.kind!==TPL_KIND); if(my!==songT) return;
     SONGLIST.forEach((s,i)=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=`${s.title} (${s.score>=0.9?'같은 곡':'비슷함 '+Math.round(s.score*100)+'%'})${s.fmt==='ppt'?' · 예전 .ppt':''}`; sel.appendChild(o); });
     if(SONGLIST[0] && SONGLIST[0].score>=0.9 && SONGLIST[0].fmt!=='ppt') sel.value=SONGLIST[0].id;
     st.innerHTML= SONGLIST.length ? (sel.value?'':'맞는 곡을 골라 주세요') : `보관함에 없어요. <a href="songs.html?q=${encodeURIComponent(t)}" target="_blank" style="color:var(--brand)">곡 보관함에서 찾아 넣기</a> → 넣은 뒤 <a href="#" id="reSong" style="color:var(--brand)">다시 찾기</a>`; }
@@ -205,6 +222,7 @@ $('make').onclick=async()=>{
     const blob=await deck.build(); const date=($('vDate').value||'').replace(/\D/g,'')||'주일';
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${date}_주일오전예배.pptx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
     say($('m3'),`다 만들었어요 (${deck.slides().length}장). 다운로드 폴더를 확인하고, 아래 ⚠ 표시된 곳은 PowerPoint에서 직접 고쳐 주세요.`,'ok');
+    try{ if(await saveTpl(blob, a.download)) rep.push({ok:true,t:'다음 주에 쓰도록 이 PPT를 곡 보관함에 저장해 뒀어요. (PowerPoint에서 고친 최종본을 위 칸에 넣으면 그걸로 바꿔 저장해요)'}); }catch(e){ rep.push({ok:false,t:'보관함에 저장하지 못했어요: '+e.message}); }
     $('rep').innerHTML=[...pre,...rep].map(r=>`<div>${r.ok===true?'✓':r.ok===false?'⚠':'•'} ${esc(r.t)}</div>`).join('');
   }catch(e){ console.error(e); say($('m3'),'만들지 못했어요: '+e.message,'bad'); }
   $('make').disabled=false;
