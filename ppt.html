@@ -223,22 +223,27 @@ async function lookHymn(){ const n=parseInt($('vHymn').value,10); const st=$('hy
   if(!n){ st.textContent='—'; return; } if(!SONGS.signedIn){ st.innerHTML='<span class="pill">로그인하면 찾아요</span>'; return; }
   st.textContent='찾는 중…'; const my=++hymnT;
   try{ const r=await SONGS.findHymn(n); if(my!==hymnT) return; hymnFile=r.find(x=>x.fmt!=='ppt')||r[0]||null;
-    st.innerHTML= hymnFile ? (hymnFile.fmt==='ppt'?`<span class="pill bad">예전 .ppt라 넣을 수 없어요</span>`:`<span class="pill ok">새찬송가 ${n}장 있어요</span>`) : `<span class="pill bad">보관함에 ${n}장이 없어요</span>`; }
+    st.innerHTML= hymnFile ? (hymnFile.fmt==='ppt'?`<span class="pill">새찬송가 ${n}장 있어요 (예전 .ppt → 만들 때 자동으로 바꿔 넣어요)</span>`:`<span class="pill ok">새찬송가 ${n}장 있어요</span>`) : `<span class="pill bad">보관함에 ${n}장이 없어요</span>`; }
   catch(e){ st.textContent=e.message; } }
 async function lookSong(){ const t=$('vSong').value.trim(), sel=$('songSel'), st=$('songSt'); sel.innerHTML='<option value="">(지난주 곡 그대로)</option>';
   if(!t){ st.textContent=''; return; } if(!SONGS.signedIn){ st.textContent='로그인하면 찾아요'; return; }
   st.textContent='찾는 중…'; const my=++songT;
   try{ SONGLIST=(await SONGS.find(t,6)).filter(s=>s.kind!=='찬송가' && s.kind!==TPL_KIND); if(my!==songT) return;
-    SONGLIST.forEach((s,i)=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=`${s.title} (${s.score>=0.9?'같은 곡':'비슷함 '+Math.round(s.score*100)+'%'})${s.fmt==='ppt'?' · 예전 .ppt':''}`; sel.appendChild(o); });
-    if(SONGLIST[0] && SONGLIST[0].score>=0.9 && SONGLIST[0].fmt!=='ppt') sel.value=SONGLIST[0].id;
+    SONGLIST.forEach((s,i)=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=`${s.title} (${s.score>=0.9?'같은 곡':'비슷함 '+Math.round(s.score*100)+'%'})${s.fmt==='ppt'?' · 예전 .ppt (자동 변환)':''}`; sel.appendChild(o); });
+    // 같은 곡이 .pptx와 예전 .ppt로 둘 다 있으면 .pptx를 먼저
+    const same=SONGLIST.filter(x=>x.score>=0.9); const pick=same.find(x=>x.fmt!=='ppt')||same[0];
+    if(pick) sel.value=pick.id;
     st.innerHTML= SONGLIST.length ? (sel.value?'':'맞는 곡을 골라 주세요') : `보관함에 없어요. <a href="songs.html?q=${encodeURIComponent(t)}" target="_blank" style="color:var(--brand)">곡 보관함에서 찾아 넣기</a> → 넣은 뒤 <a href="#" id="reSong" style="color:var(--brand)">다시 찾기</a>`; }
   catch(e){ st.textContent=e.message; } }
 document.addEventListener('click',e=>{ if(e.target.id==='reSong'){ e.preventDefault(); SONGS.list(true).then(lookSong); } });
 let dl; $('vHymn').oninput=()=>{ clearTimeout(dl); dl=setTimeout(lookHymn,400); }; $('vSong').oninput=()=>{ clearTimeout(dl); dl=setTimeout(lookSong,500); };
 
 /* 만들기 */
-async function openSong(id, label){ const blob=await SONGS.download(id); const head=new Uint8Array(await blob.slice(0,4).arrayBuffer());
-  if(head[0]!==0x50||head[1]!==0x4B) throw new Error(`${label}: 예전 .ppt 형식이라 넣을 수 없어요. PowerPoint에서 .pptx로 저장해 보관함에 다시 넣어 주세요.`);
+async function openSong(id, label){ let blob=await SONGS.download(id); let head=new Uint8Array(await blob.slice(0,4).arrayBuffer());
+  if(head[0]!==0x50||head[1]!==0x4B){   // 예전 .ppt → 구글 드라이브에서 .pptx로 바꿔서 씀
+    say($('m3'),`${label}: 예전 .ppt 악보라 .pptx로 바꾸는 중… (10~30초)`);
+    try{ blob=await SONGS.toPptx(id); }catch(e){ throw new Error(`${label}: 예전 .ppt 형식을 .pptx로 바꾸지 못했어요 (${e.message}). PowerPoint에서 .pptx로 저장해 보관함에 다시 넣어 주세요.`); }
+    head=new Uint8Array(await blob.slice(0,4).arrayBuffer()); if(head[0]!==0x50||head[1]!==0x4B) throw new Error(`${label}: .pptx로 바꾼 파일을 열지 못했어요.`); }
   return PPT.Deck.open(await blob.arrayBuffer()); }
 $('make').onclick=async()=>{
   if(!TPL){ say($('m3'),'먼저 지난주 PPT를 넣어 주세요.','bad'); return; }
@@ -246,7 +251,7 @@ $('make').onclick=async()=>{
   try{
     say($('m3'),'만드는 중…');
     const src={};
-    if(hymnFile && hymnFile.fmt!=='ppt'){ try{ say($('m3'),'찬송 악보 가져오는 중…'); src.hymn=await openSong(hymnFile.id,'찬송'); }catch(e){ pre.push({ok:false,t:e.message}); } }
+    if(hymnFile){ try{ say($('m3'),'찬송 악보 가져오는 중…'); src.hymn=await openSong(hymnFile.id,'찬송'); }catch(e){ pre.push({ok:false,t:e.message}); } }
     const sid=$('songSel').value; if(sid){ try{ say($('m3'),'결단송 악보 가져오는 중…'); src.song=await openSong(sid,'결단송'); }catch(e){ pre.push({ok:false,t:e.message}); } }
     const deck=await PPT.Deck.open(TPL);
     const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);

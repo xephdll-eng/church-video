@@ -141,6 +141,21 @@ const SONGS = (()=>{
     await api('PATCH','files/'+encodeURIComponent(id),{appProperties:p}); cache=null; }
   async function remove(id){ await api('PATCH','files/'+encodeURIComponent(id),{trashed:true}); cache=null; }   // 휴지통으로 (30일 안에 되살릴 수 있음)
 
+  /* 예전 .ppt 악보를 .pptx로 바꾸기 — 드라이브에서 구글 프레젠테이션으로 복사(변환)한 뒤 .pptx로 내보내고, 복사본은 바로 지워요.
+     바꾼 .pptx는 보관함에 같은 제목으로 넣어 두어 다음부터는 바로 써요 (원래 .ppt 파일은 그대로 둬요). */
+  async function toPptx(id){
+    if(!fresh()) throw Object.assign(new Error('로그인이 만료됐어요. 다시 로그인해 주세요.'), {code:'auth'});
+    const all=await list(); const src=all.find(x=>x.id===id)||{title:'곡', kind:'결단송'};
+    const c=await api('POST','files/'+encodeURIComponent(id)+'/copy?fields=id',{name:'변환 중 (곧 지워져요) '+src.title, mimeType:'application/vnd.google-apps.presentation'});
+    try{
+      const r=await fetch(API+'files/'+encodeURIComponent(c.id)+'/export?mimeType='+encodeURIComponent('application/vnd.openxmlformats-officedocument.presentationml.presentation'), {headers:{Authorization:'Bearer '+token}});
+      if(!r.ok){ let why=r.status; try{ why=(await r.json()).error.message; }catch(e){} throw new Error('.pptx로 바꾸지 못했어요: '+why); }
+      const blob=await r.blob();
+      try{ await add(new File([blob], src.title+'.pptx', {type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}), {title:src.title, kind:src.kind||'결단송', source:'예전 .ppt에서 자동 변환', no:src.no}); }catch(e){ console.warn('변환본 저장', e); }
+      return blob;
+    } finally { fetch(API+'files/'+encodeURIComponent(c.id), {method:'DELETE', headers:{Authorization:'Bearer '+token}}).catch(()=>{}); }
+  }
+
   /* 그림의 글자 읽기 — 구글 드라이브에 그림을 구글 문서로 올리면 구글이 글자를 읽어 줘요(무료).
      글만 받아 오고, 올린 문서는 바로 완전히 지워요 (휴지통에도 남지 않게). */
   async function ocrImage(blob, lang='ko'){
@@ -166,5 +181,5 @@ const SONGS = (()=>{
     return { blog:`https://${BLOG}/search/${encodeURIComponent(t)}`,
              google:`https://www.google.com/search?q=${encodeURIComponent(`site:${BLOG} ${t}`)}` }; };
 
-  return { ocrImage, hymnNo, findHymn, prepare, signIn, get signedIn(){ return fresh(); }, list, find, add, download, rename, remove, norm, similar, titleFromFile, sniff, searchLinks, BLOG };
+  return { ocrImage, toPptx, hymnNo, findHymn, prepare, signIn, get signedIn(){ return fresh(); }, list, find, add, download, rename, remove, norm, similar, titleFromFile, sniff, searchLinks, BLOG };
 })();
