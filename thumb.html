@@ -825,9 +825,10 @@ async function ocrBulletin(file, msg){
     // 특송표가 "다음 주부터" 시작하는 주보도 있고 "이번 주부터" 시작하는 주보도 있어요 (12/13 주보는 첫 칸이 둘째주(12/13) = 그날).
     // 그래서 표에 적힌 날짜 가운데 지난 주일(오늘이 주일이면 오늘)이나 다가오는 주일과 맞는 게 있으면 그걸 먼저 씀
     const recent=new Date(); recent.setHours(0,0,0,0); recent.setDate(recent.getDate()-recent.getDay());
-    const cand=[fmtISO(recent), fmtISO(base)];
+    // 일~수요일에는 지난 주일 주보(영상 편집), 목~토요일에는 다가오는 주일 주보(미리 준비)일 가능성이 커요
+    const wd=new Date().getDay(), cand= wd<=3 ? [fmtISO(recent), fmtISO(base)] : [fmtISO(base), fmtISO(recent)];
     const best = Object.entries(votes).sort((a,b)=>b[1]-a[1])[0];
-    const hit = cand.find(k=>k in cols) || cand.find(k=>k in votes);   // 표에 그대로 적힌 날짜를 먼저
+    const hit = cand.find(k=>k in cols || k in votes);
     if(hit) out.date = hit; else if(best) out.date = best[0];
   }
   await w.setParameters({ tessedit_pageseg_mode: '3' });
