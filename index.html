@@ -138,7 +138,7 @@
         <div class="field"><label>몇 부 예배 녹화인가요?</label>
           <div class="choices"><label class="choice"><input type="radio" name="part" value="1"> 1부</label><label class="choice"><input type="radio" name="part" value="2" checked> 2부</label></div></div>
         <div class="field"><label>무엇을 만들까요?</label>
-          <div class="choices"><label class="choice"><input type="checkbox" id="mkSermon" checked> 설교 영상</label><label class="choice"><input type="checkbox" id="mkChoir" checked> 성가대 찬양 영상</label></div></div>
+          <div class="choices"><label class="choice"><input type="checkbox" id="mkSermon" checked> 설교 영상</label><label class="choice"><input type="checkbox" id="mkChoir" checked> 성가대 찬양 영상</label></div><p class="help" id="mkHint" style="font-size:13.5px;color:var(--sub);margin:6px 0 0"></p></div>
       </div>
       <details class="box" id="hintBox"><summary>더 빠르게 찾기 (선택)</summary>
         <div class="field" style="margin-top:10px"><label for="hintMin">설교가 녹화 시작 후 대략 몇 분쯤 시작하나요?</label><p class="help">비워 두면 처음부터 들어요. 넣으면 그 2분 앞부터 들어서 훨씬 빨라요.</p><input type="number" id="hintMin" min="0" step="1" style="max-width:160px" placeholder="예: 35"></div>
@@ -323,8 +323,12 @@ window.onHeard=(s,segs)=>{ const m=HEARD[s.id]||(HEARD[s.id]=new Map()); segs.fo
 let RECS=[], BFILE=null, R={};      // RECS: 넣은 녹화 파일들 [{s, url, role:'both'|'sermon'|'choir', auto}]
 const part=()=>+document.querySelector('input[name=part]:checked').value;
 const MK_DEF={1:{s:false,c:true}, 2:{s:true,c:true}};
-function applyMk(){ const m=LS.get('mk_'+part(), MK_DEF[part()]); $('mkSermon').checked=m.s; $('mkChoir').checked=m.c; }
-function saveMk(){ LS.set('mk_'+part(), {s:$('mkSermon').checked, c:$('mkChoir').checked}); }
+// 설교는 매번 기본값(1부=끔, 2부=켬)에서 시작: 2부 녹화가 안 좋아 1부 설교를 쓰는 날은 '이번만' 켬. 성가대 체크만 기억
+function applyMk(){ const m=LS.get('mk_'+part(), MK_DEF[part()]); $('mkSermon').checked=MK_DEF[part()].s; $('mkChoir').checked=m.c!==false; mkHint(); }
+function saveMk(){ LS.set('mk_'+part(), {c:$('mkChoir').checked}); mkHint(); }
+function mkHint(){ const el=$('mkHint'); if(!el) return; const p=part(), s=$('mkSermon').checked;
+  el.textContent = p===1 ? (s ? '이번에는 1부 녹화로 설교 영상도 만들어요 (이번만 적용).' : '2부 녹화가 안 좋은 날은 "설교 영상"을 켜면 1부 설교로 만들어요 (이번만 적용).')
+                         : (s ? '' : '이번에는 설교 영상을 만들지 않아요 (이번만 적용).'); }
 document.querySelectorAll('input[name=part]').forEach(r=>r.addEventListener('change',()=>{ LS.set('part',part()); applyMk(); }));
 ['mkSermon','mkChoir'].forEach(id=>$(id).addEventListener('change',saveMk));
 { const p=LS.get('part',2); const r=document.querySelector(`input[name=part][value="${p}"]`); if(r) r.checked=true; applyMk(); }
