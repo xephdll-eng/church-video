@@ -268,6 +268,7 @@ async function findSermon(c, opts, say){
   if(!start && intro && intro.next) start={t:refineStart(s,intro.next.s), seg:intro.next, why:'설교 소개 바로 다음 말'};
   if(!start){ const c3=cands.find(x=>x.hit>=3 && !x.bong) || cands.find(x=>!x.bong) || cands[0]; if(c3) start={t:c3.t, seg:c3.seg, why: c3.hit>=3?'성구 읽기(소개 멘트는 못 알아들음)':'책 이름(소개 멘트는 못 알아들음)'}; }
   if(!start) return {start:null, end:null, all};
+  if(opts.startOnly) return {start, end:null, all};   // 성가대만 만들 때: 설교 시작점(기준점)만 있으면 됨
   // 끝점: 시작 후 opts.minLen(기본 10분) 지나서 처음 나오는 '…이름으로 기도합니다' + '아멘'
   const minLen=opts.minLen ?? 600; let prev=[], mid=null;
   for(let pt=Math.floor((start.t+minLen)/PIECE)*PIECE; pt<to && !end; pt+=PIECE){

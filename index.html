@@ -322,6 +322,12 @@ const HEARD={};   // 파일별로 Whisper가 들은 문장 (시각 → 문장)
 window.onHeard=(s,segs)=>{ const m=HEARD[s.id]||(HEARD[s.id]=new Map()); segs.forEach(g=>m.set(g.s,g)); };
 let RECS=[], BFILE=null, R={};      // RECS: 넣은 녹화 파일들 [{s, url, role:'both'|'sermon'|'choir', auto}]
 const part=()=>+document.querySelector('input[name=part]:checked').value;
+const MK_DEF={1:{s:false,c:true}, 2:{s:true,c:true}};
+function applyMk(){ const m=LS.get('mk_'+part(), MK_DEF[part()]); $('mkSermon').checked=m.s; $('mkChoir').checked=m.c; }
+function saveMk(){ LS.set('mk_'+part(), {s:$('mkSermon').checked, c:$('mkChoir').checked}); }
+document.querySelectorAll('input[name=part]').forEach(r=>r.addEventListener('change',()=>{ LS.set('part',part()); applyMk(); }));
+['mkSermon','mkChoir'].forEach(id=>$(id).addEventListener('change',saveMk));
+{ const p=LS.get('part',2); const r=document.querySelector(`input[name=part][value="${p}"]`); if(r) r.checked=true; applyMk(); }
 const isImg=f=>/^image\//.test(f.type)||/\.(png|jpe?g)$/i.test(f.name), isVid=f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|mkv)$/i.test(f.name);
 function stage(id, st, txt){ const el=$(id); el.className='stage '+(st||''); el.querySelector('.dot').textContent= st==='ok'?'✓':st==='bad'?'!':''; if(txt!=null) el.lastChild.textContent=txt; }
 function setSlot(k, ok, txt){ $(k+'Slot').textContent=txt; $(k+'SlotBox').classList.toggle('ok', ok); }
@@ -365,7 +371,7 @@ async function analyse(){
   RESTART=false; const m=$('anaMsg'); m.className='msg'; const bar=$('anaBar'); bar.style.width='2%';
   const SR=sermonRec(), CR=choirRec(), wantS=$('mkSermon').checked && SR, wantC=$('mkChoir').checked && CR;
   ['stOcr','stPeaks','stStart','stEnd','stChoir'].forEach(i=>stage(i,''));
-  stage('stStart','', wantS||(wantC&&CR.role==='both')?'설교 시작 찾기':'설교 시작 찾기 (안 함)'); stage('stEnd','', wantS?'설교 끝("아멘") 찾기':'설교 끝 찾기 (안 함)'); stage('stChoir','', wantC?'성가대 찬양 찾기':'성가대 찬양 찾기 (안 함)');
+  stage('stStart','', wantS ? '설교 시작 찾기' : (wantC&&CR.role==='both') ? '설교 시작 찾기 (성가대 찬양 위치의 기준점)' : '설교 시작 찾기 (안 함)'); stage('stEnd','', wantS?'설교 끝("아멘") 찾기':'설교 끝 찾기 (안 함)'); stage('stChoir','', wantC?'성가대 찬양 찾기':'성가대 찬양 찾기 (안 함)');
   try{
     if(!GEN.ready){ m.textContent='썸네일 도구를 준비하는 중…'; while(!GEN.ready && !GEN.failed) await wait(200); }
     if(GEN.failed) throw new Error(location.protocol==='file:' ? 'FILE' : '썸네일 도구를 불러오지 못했어요. 새로고침해 주세요.');
@@ -381,7 +387,7 @@ async function analyse(){
       stage('stStart','run'); let phase='start';
       const say=t=>{ m.textContent=t; const mm=t.match(/(\d\d:\d\d:\d\d) \/ (\d\d:\d\d:\d\d)/); if(mm){ const sec=x=>x.split(':').reduce((a,b)=>a*60+ +b,0); const k=sec(mm[1])/Math.max(1,sec(mm[2]));
           if(/끝점/.test(t)){ if(phase==='start'){ phase='end'; stage('stStart','ok'); stage('stEnd','run'); } bar.style.width=(55+40*k)+'%'; } else bar.style.width=(15+40*k)+'%'; } };
-      const r=await findSermon({src:s.id, in:from, out:s.dur}, {verse, title:$('fTitle').value, model:SET.asr, from}, say);
+      const r=await findSermon({src:s.id, in:from, out:s.dur}, {verse, title:$('fTitle').value, model:SET.asr, from, startOnly:!wantS}, say);
       R.start=r.start; R.end=r.end;
       if(!R.start && SR.role==='sermon') R.start={t:0, seg:{t:''}, guess:true};          // 설교만 따로 녹화한 파일: 못 찾으면 녹화 시작부터
       stage('stStart', R.start?'ok':'bad', R.start?`설교 시작 ${fmt(R.start.t,false)}${R.start.guess?' (녹화 시작부터 · 확인해 주세요)':''}`:'설교 시작을 못 찾았어요 (검수 화면에서 직접 정해요)');
@@ -599,6 +605,7 @@ function buildReviews(){
   if($('mkChoir').checked && CR) JOBS.push(Object.assign({kind:'choir', rec:CR, label:`${n}부 성가대 찬양 영상`, intro:'cvPpt'+n, thumb:'cvChoir'+n, thumbName:'choir'+n,
       A:R.choir?R.choir.start:null, B:R.choir?R.choir.end:null, saidA:R.choir&&R.choir.guess?'(파일 전체로 잡았어요 — 반주 시작에 맞춰 주세요)':'반주가 시작되는 곳', saidB:R.choir&&R.choir.guess?'(파일 끝 — 합창 끝에 맞춰 주세요)':'합창이 끝난 곳',
       title:gq('ytChoir'+n).textContent, desc:fillTpl(SET.descC,'choir')}, old.choir?{playlist:old.choir.playlist, privacy:old.choir.privacy, ...(old.choir.touched&&old.choir.rec===CR?{A:old.choir.A,B:old.choir.B,saidA:old.choir.saidA,saidB:old.choir.saidB,touched:true}:{}), ...(old.choir.titleEdited?{title:old.choir.title,titleEdited:true}:{}), ...(old.choir.descEdited?{desc:old.choir.desc,descEdited:true}:{})}:{}));
+  JOBS.sort((x,y)=>(x.kind==='choir'?0:1)-(y.kind==='choir'?0:1));   // 성가대(짧음·예배 순서상 먼저) → 설교
   JOBS.forEach(j=>{ if(j.playlist==null) j.playlist=LS.get('pl_'+j.kind,''); j.privacy=j.privacy||SET.privacy; });
   const box=$('reviews'); box.innerHTML='';
   JOBS.forEach((j,i)=>{
