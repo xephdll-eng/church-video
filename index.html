@@ -123,8 +123,15 @@
   <!-- ① 주보·영상 넣기 -->
   <section id="s1">
     <div class="card">
-      <h2>주보와 녹화 영상을 넣어 주세요</h2>
-      <p class="lead">둘 다 넣으면 바로 시작해요. 주보로 썸네일과 영상 첫 화면을 만들고, 영상에서 설교("…말씀 증거해 주시겠습니다" ~ "…기도합니다. 아멘")와 성가대 찬양 구간을 찾아요. 모두 이 컴퓨터 안에서만 돌아가요.</p>
+      <h2>이번 주 영상 만들기</h2>
+      <p class="lead">① 몇 부인지와 만들 영상을 고르고 ② 주보와 녹화 영상을 넣으면 바로 시작해요. (넣은 뒤에 ①을 바꿔도 그 설정으로 다시 찾아요) 주보로 썸네일과 영상 첫 화면을 만들고, 영상에서 설교("…말씀 증거해 주시겠습니다" ~ "…기도합니다. 아멘")와 성가대 찬양 구간을 찾아요. 모두 이 컴퓨터 안에서만 돌아가요.</p>
+      <div class="row" style="margin:4px 0 18px">
+        <div class="field"><label>① 몇 부 예배 녹화인가요?</label>
+          <div class="choices"><label class="choice"><input type="radio" name="part" value="1"> 1부</label><label class="choice"><input type="radio" name="part" value="2" checked> 2부</label></div></div>
+        <div class="field"><label>무엇을 만들까요?</label>
+          <div class="choices"><label class="choice"><input type="checkbox" id="mkSermon" checked> 설교 영상</label><label class="choice"><input type="checkbox" id="mkChoir" checked> 성가대 찬양 영상</label></div><p class="help" id="mkHint" style="font-size:13.5px;color:var(--sub);margin:6px 0 0"></p></div>
+      </div>
+      <div class="field"><label>② 주보와 녹화 영상을 넣어 주세요</label></div>
       <div class="drop" id="allDrop">
         <div class="slots">
           <div class="slot" id="bSlotBox"><div class="ic">📰</div><b>주보 사진</b><div class="st" id="bSlot">아직 없어요</div><button class="btn primary" id="bPick">주보 고르기</button></div>
@@ -133,12 +140,6 @@
         <p style="margin:14px 0 0">두 파일을 한꺼번에 여기로 끌어다 놓아도 돼요.</p>
         <input type="file" id="bFile" accept="image/*" class="hidden">
         <input type="file" id="vFile" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" multiple class="hidden">
-      </div>
-      <div class="row" style="margin-top:18px">
-        <div class="field"><label>몇 부 예배 녹화인가요?</label>
-          <div class="choices"><label class="choice"><input type="radio" name="part" value="1"> 1부</label><label class="choice"><input type="radio" name="part" value="2" checked> 2부</label></div></div>
-        <div class="field"><label>무엇을 만들까요?</label>
-          <div class="choices"><label class="choice"><input type="checkbox" id="mkSermon" checked> 설교 영상</label><label class="choice"><input type="checkbox" id="mkChoir" checked> 성가대 찬양 영상</label></div><p class="help" id="mkHint" style="font-size:13.5px;color:var(--sub);margin:6px 0 0"></p></div>
       </div>
       <details class="box" id="hintBox"><summary>더 빠르게 찾기 (선택)</summary>
         <div class="field" style="margin-top:10px"><label for="hintMin">설교가 녹화 시작 후 대략 몇 분쯤 시작하나요?</label><p class="help">비워 두면 처음부터 들어요. 넣으면 그 2분 앞부터 들어서 훨씬 빨라요.</p><input type="number" id="hintMin" min="0" step="1" style="max-width:160px" placeholder="예: 35"></div>
@@ -329,8 +330,9 @@ function saveMk(){ LS.set('mk_'+part(), {c:$('mkChoir').checked}); mkHint(); }
 function mkHint(){ const el=$('mkHint'); if(!el) return; const p=part(), s=$('mkSermon').checked;
   el.textContent = p===1 ? (s ? '이번에는 1부 녹화로 설교 영상도 만들어요 (이번만 적용).' : '2부 녹화가 안 좋은 날은 "설교 영상"을 켜면 1부 설교로 만들어요 (이번만 적용).')
                          : (s ? '' : '이번에는 설교 영상을 만들지 않아요 (이번만 적용).'); }
-document.querySelectorAll('input[name=part]').forEach(r=>r.addEventListener('change',()=>{ LS.set('part',part()); applyMk(); }));
-['mkSermon','mkChoir'].forEach(id=>$(id).addEventListener('change',saveMk));
+function reAnalyse(){ if(typeof RECS==='undefined' || !RECS.length || !BFILE) return; if(BUSY){ RESTART=true; asrStop=true; } else analyse(); }   // 파일을 넣은 뒤 설정을 바꾸면 그 설정으로 다시 찾음(들은 부분은 기억)
+document.querySelectorAll('input[name=part]').forEach(r=>r.addEventListener('change',()=>{ LS.set('part',part()); applyMk(); reAnalyse(); }));
+['mkSermon','mkChoir'].forEach(id=>$(id).addEventListener('change',()=>{ saveMk(); reAnalyse(); }));
 { const p=LS.get('part',2); const r=document.querySelector(`input[name=part][value="${p}"]`); if(r) r.checked=true; applyMk(); }
 const isImg=f=>/^image\//.test(f.type)||/\.(png|jpe?g)$/i.test(f.name), isVid=f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|mkv)$/i.test(f.name);
 function stage(id, st, txt){ const el=$(id); el.className='stage '+(st||''); el.querySelector('.dot').textContent= st==='ok'?'✓':st==='bad'?'!':''; if(txt!=null) el.lastChild.textContent=txt; }
