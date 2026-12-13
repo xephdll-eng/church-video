@@ -241,13 +241,22 @@ const PPT = (()=>{
     if(P.gyo.length && gl.length){ const tmpl=P.gyo[0]; let p0=pos(tmpl), k=0;
       for(let i=0;i<gl.length;i+=2,k++){ const ns=deck.cloneSlide(tmpl, p0+k); const sh=deck.shapes(ns).filter(sp=>deck.shapeText(sp).length);
         const title=sh.find(sp=>deck.shapeText(sp).some(t=>RE_GYO.test(t))); const rest=sh.filter(sp=>sp!==title);
-        if(title && gt) deck.setText(title, gt); if(rest[0]) deck.setText(rest[0], gl[i]); if(rest[1]) deck.setText(rest[1], gl[i+1]||''); }
+        if(title && gt) deck.setText(title, gt); if(rest[0]) deck.setText(rest[0], gl[i]); if(rest[1]) deck.setText(rest[1], gl[i+1]||'');
+        rest.slice(0,2).forEach(sp=>fitBox(deck, sp)); }
       P.gyo.forEach(s=>deck.removeSlide(s)); ok(`교독문: ${gt} (${k}장)`); }
     else if(P.gyo.length && gt){ P.gyo.forEach(s=>{ const t=findShape(deck,s,RE_GYO); if(t) deck.setText(t, gt); }); warn(`교독문: 본문 글이 비어 있어서 제목만 "${gt}"로 바꿨어요. 본문은 직접 고쳐 주세요.`); }
     // 광고 (성도의 교제)
     if(d.news && d.news.trim()) fillNews(deck, d.news, ok, warn);
     else same('광고(성도의 교제): 주보 바깥 면 사진을 넣지 않아서 지난주 광고를 그대로 뒀어요.');
     return rep;
+  }
+
+  /* 글상자가 한 줄로만 늘어나(줄바꿈 없음) 화면 밖으로 나가지 않게: 줄바꿈을 켜고 오른쪽 끝을 화면 안(93%)으로 */
+  function fitBox(deck, sp){
+    const bp=all(sp,NS.a,'bodyPr')[0]; if(bp) bp.setAttribute('wrap','square');
+    const off=all(sp,NS.a,'off')[0], ext=all(sp,NS.a,'ext').find(e=>e.parentNode.localName==='xfrm'); if(!off||!ext) return;
+    const {cx:SW}=deck.size(), x=+off.getAttribute('x'), right=Math.round(SW*0.93);
+    if(x+ +ext.getAttribute('cx')>right || bp && bp.getAttribute('wrap')==='square') ext.setAttribute('cx', String(Math.max(1000000, right-x)));
   }
 
   /* ---------- 광고(성도의 교제) ----------

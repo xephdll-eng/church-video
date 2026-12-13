@@ -114,7 +114,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const say=(el,t,c)=>{ el.className='msg'+(c?' '+c:''); el.textContent=t||''; };
 const clientId=(()=>{ try{ const s=JSON.parse(localStorage.getItem('gcw_set')||'{}'); if(s.client) return s.client.trim(); }catch(e){} return (window.CONFIG&&CONFIG.GOOGLE_CLIENT_ID)||''; })();
-let TPL=null, TPLNAME='', BUL=null, SONGLIST=[];
+let TPL=null, TPLNAME='', BUL=null, SONGLIST=[], OUTDATE=null;
 
 /* 로그인 */
 function acctUi(){ const ok=SONGS.signedIn; $('signIn').textContent= ok?'다른 계정':'교회 구글 계정으로 로그인'; say($('acctMsg'), ok?'연결됐어요':'', ok?'ok':''); }
@@ -155,7 +155,14 @@ dropper($('dBul'),$('fBul'),async f=>{
   const box=$('dBul'); box.querySelector('small').textContent='주보를 읽는 중… (30초쯤 걸려요)'; $('bulPic').src=URL.createObjectURL(f);
   try{ const w=$('gen').contentWindow; for(let i=0;i<100 && !(w.ocrBulletin); i++) await new Promise(r=>setTimeout(r,200));
     if(!w.ocrBulletin) throw new Error('주보 읽기 도구를 불러오지 못했어요. 주소(https://…)로 열었는지 확인해 주세요.');
-    const B=await w.ocrBulletin(f, t=>box.querySelector('small').textContent=t); BUL=B; fillForm(B);
+    const B=await w.ocrBulletin(f, t=>box.querySelector('small').textContent=t); BUL=B;
+    // 줄마다 다시 읽기: 로그인돼 있으면 구글 드라이브 글자 인식, 아니면 무료 도구로 한 줄씩
+    try{ let dErr=null; const opt=SONGS.signedIn ? {driveOcr:b=>SONGS.ocrImage(b,'ko'), onDriveError:e=>dErr=e} : {};
+      const RR=await w.rereadBulletin(f, B, t=>box.querySelector('small').textContent=t, opt);
+      B._rows0=B._rows; B._rows=RR.rows; B._gyoLines=RR.gyoLines; B._reread=RR.used;
+      say($('m1'), RR.used==='drive' ? '예배 순서는 구글 드라이브 글자 인식으로 다시 읽었어요.' : (dErr ? '구글 드라이브로 읽지 못해서 무료 도구로 다시 읽었어요: '+dErr.message : '로그인하면 구글 드라이브 글자 인식으로 더 정확하게 읽어요.'), RR.used==='drive'?'ok':'warn');
+    }catch(e){ console.warn('다시 읽기', e); }
+    fillForm(B);
     box.classList.add('done'); box.querySelector('small').textContent=`${f.name} · 다 읽었어요`; $('formCard').classList.remove('hidden');
   }catch(e){ box.querySelector('small').textContent='읽지 못했어요'; say($('m1'),e.message,'bad'); $('formCard').classList.remove('hidden'); }
 });
@@ -168,6 +175,7 @@ dropper($('dOut'),$('fOut'),async f=>{
     if(!w.ocrOuter) throw new Error('주보 읽기 도구를 불러오지 못했어요. 주소(https://…)로 열었는지 확인해 주세요.');
     let dErr=null; const opt=SONGS.signedIn ? {driveOcr:b=>SONGS.ocrImage(b,'ko'), onDriveError:e=>dErr=e} : {};
     const R=await w.ocrOuter(f, t=>box.querySelector('small').textContent=t, opt); $('vNews').value=R.text||'';
+    if(R.date){ OUTDATE=R.date; $('vDate').value=R.date; }   // 바깥 면에 적힌 주보 날짜가 가장 정확해요
     box.classList.add('done'); box.querySelector('small').textContent=`${f.name} · 다 읽었어요 (아래 광고 칸을 꼭 확인해 주세요)`;
     if(R.used==='drive') say($('m1'),'광고는 구글 드라이브 글자 인식으로 읽었어요. (올린 그림은 바로 지웠어요)','ok');
     else if(dErr) say($('m1'),'구글 드라이브로 읽지 못해서 무료 도구로 읽었어요. 글자가 더 많이 틀릴 수 있어요: '+dErr.message,'warn');
@@ -180,7 +188,12 @@ function fillForm(B){
   const S=B.sunday||{}, rows=(B._rows||[]).map(r=>r.split(' / ').map(x=>x.trim()));
   const flat=rows.map(r=>r.join(' ').replace(/\s+/g,' ').trim());
   const rowOf=re=>rows.find(r=>re.test(r[0].replace(/\s/g,'')));
-  $('vDate').value=B.date||''; $('vTitle').value=S.title||''; $('vSRef').value=S.verse||''; $('vPreacher').value=S.preacher||'';
+  // 다시 읽은 줄에서 설교 제목: '설교' 줄의 가운데 칸 + 아래로 이름 칸이 빈 줄들
+  let title=S.title||'';
+  if(B._reread){ const si=rows.findIndex(r=>(r[0]||'').replace(/[^가-힣]/g,'')==='설교');
+    if(si>=0){ const parts=[rows[si][1]]; for(let k=si+1;k<rows.length && !(rows[k][0]||'').replace(/[^가-힣]/g,'') && rows[k][1]; k++) parts.push(rows[k][1]);
+      const t=parts.filter(Boolean).join(' ').replace(/\s+/g,' ').replace(/^["“]|["”]$/g,'').trim(); if(t.length>=4) title=t.replace(/[,.]\s*$/,''); } }
+  $('vDate').value=OUTDATE||B.date||''; $('vTitle').value=title; $('vSRef').value=S.verse||''; $('vPreacher').value=S.preacher||'';
   $('vPr1').value=S.song1||''; $('vPr2').value=S.song2||S.song1||'';
   const g=flat.map(t=>/교\s*독\s*문\s*(\d{1,3})\s*번[.,\s]*(.*)$/.exec(t)).find(Boolean);
   if(g){ $('vGyoNo').value=g[1]; $('vGyoTitle').value=g[2].replace(/\s*다\s*함\s*께\s*$/,'').replace(/\s+\(/,'(').trim(); }
@@ -189,10 +202,16 @@ function fillForm(B){
   const rd=rowOf(/성경봉독|봉독/); if(rd){ const m=/([가-힣]{1,2}\s*\d+\s*:\s*[\d\-~]+)\s*(\(([신구])\s*(\d+)[^)]*\))?/.exec(rd[1]||rd.join(' ')); if(m) $('vRef').value=m[1].replace(/\s*:\s*/,':')+(m[3]?` (${m[3]} ${m[4].replace(/0$/,'')}p)`:''); }
   const sg=rowOf(/봉헌|결단/); $('vSong').value=sg?(sg[1]||'').trim():'';
   const pr=flat.join(' '); const p1=/1\s*부\s*([가-힣]{2,4})\s*(권사|장로|집사|안수집사)/.exec(pr), p2=/2\s*부\s*([가-힣]{2,4})\s*(권사|장로|집사|안수집사)/.exec(pr);
-  $('vP1').value=p1?`${p1[1]} ${p1[2]}`:''; $('vP2').value=p2?`${p2[1]} ${p2[2]}`:'';
+  // 대표기도: '찬송' 줄과 '성경봉독' 줄 사이 오른쪽 칸의 "이름 직분" 두 개 (1부·2부 글자를 못 읽어도 순서로)
+  const hi=rows.findIndex(r=>/^찬\s*송/.test((r[0]||'').replace(/[^가-힣]/g,'')) || /^\d{1,3}\s*장$/.test((r[1]||'').trim())), ri=rows.findIndex(r=>/봉독/.test((r[0]||'').replace(/\s/g,'')));
+  const RN=/([가-힣]{2,4})\s*(안수집사|권사|장로|집사)/;
+  const cands= hi>=0 && ri>hi ? rows.slice(hi+1,ri).map(r=>RN.exec((r[2]||'')+' '+(r[1]||''))).filter(Boolean) : [];
+  const q1=p1||cands[0], q2=p2||cands.find(c=>!q1||c[1]!==q1[1]);
+  $('vP1').value=q1?`${q1[1]} ${q1[2]}`:''; $('vP2').value=q2?`${q2[1]} ${q2[2]}`:'';
   // 교독문 본문: "교독문 N번" 줄 다음부터
   const gi=flat.findIndex(t=>/교\s*독\s*문\s*\d+\s*번/.test(t)); const lastGi=flat.map((t,i)=>/교\s*독\s*문\s*\d+\s*번/.test(t)?i:-1).filter(i=>i>=0).pop();
-  if(lastGi!=null && lastGi>=0) $('vGyo').value=rows.slice(lastGi+1).map(r=>r.filter(Boolean).join(' ').replace(/\s+/g,' ').trim()).filter(t=>t.length>3).join('\n');
+  if(B._gyoLines && B._gyoLines.length) $('vGyo').value=B._gyoLines.join('\n');
+  else if(lastGi!=null && lastGi>=0) $('vGyo').value=rows.slice(lastGi+1).map(r=>r.filter(Boolean).join(' ').replace(/\s+/g,' ').trim()).filter(t=>t.length>3).join('\n');
   checkRef(); lookHymn(); lookSong();
 }
 function checkRef(){ const r=PPT.parseRef($('vRef').value); $('refHint').textContent= r ? `슬라이드에는 "${PPT.refTitle(r)}" / "${PPT.refHead(r)}"로 들어가요.` : $('vRef').value.trim()?'이 형식은 읽지 못해요. 예: 눅 2:8-14 (신 89p)':''; }
