@@ -1,10 +1,14 @@
 /* 유튜브 올리기 — 구글 로그인(Google Identity Services) + 이어 올리기(resumable upload). 서버·터미널 없이 크롬 안에서만. */
 const YT = (()=>{
   const SCOPE = 'https://www.googleapis.com/auth/youtube';
+  const SCOPES='https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/drive.file';   // 영상 도우미·곡 보관함이 같은 로그인을 같이 씀
+  const TK='gcw_gtok';
+  function saveTok(t, sec, scope){ try{ localStorage.setItem(TK, JSON.stringify({t, until:Date.now()+((+sec||3600)-300)*1000, scope:scope||''})); }catch(e){} }
+  function loadTok(){ try{ const o=JSON.parse(localStorage.getItem(TK)||'null'); if(o && o.t && o.until>Date.now() && String(o.scope).includes('auth/youtube')) return o; }catch(e){} return null; }
   const API = 'https://www.googleapis.com/youtube/v3/';
   const UP = 'https://www.googleapis.com/upload/youtube/v3/';
   const CHUNK = 32*1024*1024;                       // 32MB씩 (256KB의 배수)
-  let token=null, tokenAt=0, client=null, clientId='', gisP=null, pending=null;
+  let token=null, until=0, client=null, clientId='', gisP=null, pending=null;
 
   function loadGis(){
     if(window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
@@ -13,15 +17,15 @@ const YT = (()=>{
   }
   function prepare(id){                              // 페이지를 열 때 미리 불러 둠 (로그인 버튼을 누르는 순간 바로 창이 뜨게)
     clientId=id||''; if(!clientId) return Promise.resolve(false);
-    return loadGis().then(()=>{ client=google.accounts.oauth2.initTokenClient({client_id:clientId, scope:SCOPE,
-      callback:r=>{ const p=pending; pending=null; if(!p) return; if(r.error) p.rej(new Error(r.error_description||r.error)); else { token=r.access_token; tokenAt=Date.now(); p.res(token); } },
+    return loadGis().then(()=>{ client=google.accounts.oauth2.initTokenClient({client_id:clientId, scope:SCOPES,
+      callback:r=>{ const p=pending; pending=null; if(!p) return; if(r.error) p.rej(new Error(r.error_description||r.error)); else { token=r.access_token; saveTok(token, r.expires_in, r.scope); until=Date.now()+((+r.expires_in||3600)-300)*1000; p.res(token); } },
       error_callback:e=>{ const p=pending; pending=null; if(p) p.rej(new Error(e && e.type==='popup_closed' ? '로그인 창이 닫혔어요.' : '로그인하지 못했어요. 팝업 차단을 꺼 주세요.')); } }); return true; });
   }
   function signIn(){                                 // 반드시 버튼 클릭 안에서 바로 부를 것 (팝업)
     if(!client) return Promise.reject(new Error(clientId ? '구글 로그인 도구가 아직 준비되지 않았어요. 잠시 뒤 다시 눌러 주세요.' : '처음 한 번 설정(구글 클라이언트 ID)이 필요해요.'));
     return new Promise((res,rej)=>{ pending={res,rej}; client.requestAccessToken({prompt: token ? '' : 'select_account'}); });
   }
-  const fresh=()=>token && Date.now()-tokenAt < 55*60*1000;
+  const fresh=()=>{ if(token && Date.now()<until) return true; const o=loadTok(); if(o){ token=o.t; until=o.until; return true; } return false; };
   async function api(method, path, body, raw){
     if(!fresh()) throw Object.assign(new Error('로그인이 만료됐어요. 다시 로그인해 주세요.'), {code:'auth'});
     const r=await fetch((raw?'':API)+path, {method, headers:{Authorization:'Bearer '+token, ...(body&&!(body instanceof Blob)?{'Content-Type':'application/json'}:{})}, body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined});

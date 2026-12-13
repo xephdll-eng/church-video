@@ -761,6 +761,7 @@ $('openSet').onclick=()=>{ Object.entries(SMAP).forEach(([id,k])=>$(id).value=SE
 $('setClose').onclick=()=>{ Object.entries(SMAP).forEach(([id,k])=>SET[k]=$(id).value); LS.set('set',SET); $('dlgSet').close(); YT.prepare(clientId()).catch(()=>{}); acctShow(); };
 $('openAdv').onclick=()=>window.open('영상편집기.html','_blank');
 YT.prepare(clientId()).catch(()=>{});
+if(YT.signedIn) (async()=>{ CHANNEL=await YT.channel().catch(()=>null); PLAYLISTS=await YT.playlists().catch(()=>[]); fillPlaylists(); renderJobs(); acctShow(); })();   // 한 시간 안에 로그인한 적 있으면 바로 이어서
 if(!window.VideoEncoder || !window.AudioEncoder){ document.querySelector('main').insertAdjacentHTML('afterbegin','<div class="card" style="border-color:var(--bad)"><b>이 브라우저에서는 영상을 만들 수 없어요.</b> 크롬(Chrome) 최신 버전으로 열어 주세요.</div>'); }
 if(location.protocol==='file:') document.querySelector('nav.steps').insertAdjacentHTML('beforebegin','<div class="card" style="border-color:var(--bad);max-width:1040px;margin:18px auto 0"><b>파일을 더블클릭해서 열면 동작하지 않아요.</b> 크롬 보안 때문이에요. 주소로 열어 주세요.<br>· 집에서 시험할 때: 터미널에서 이 폴더로 가서 <code>python3 -m http.server 8000</code> → 크롬에서 <code>http://localhost:8000</code><br>· 방송실에서는: GitHub Pages 주소(⚙ 설정 → "유튜브 연결 준비" ①)</div>');
 </script>

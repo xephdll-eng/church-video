@@ -3,10 +3,14 @@
    같은 교회 계정으로 로그인하면 어느 컴퓨터에서든 같은 보관함이 보여요. */
 const SONGS = (()=>{
   const SCOPE='https://www.googleapis.com/auth/drive.file';
+  const SCOPES='https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/drive.file';   // 영상 도우미·곡 보관함이 같은 로그인을 같이 씀
+  const TK='gcw_gtok';
+  function saveTok(t, sec, scope){ try{ localStorage.setItem(TK, JSON.stringify({t, until:Date.now()+((+sec||3600)-300)*1000, scope:scope||''})); }catch(e){} }
+  function loadTok(){ try{ const o=JSON.parse(localStorage.getItem(TK)||'null'); if(o && o.t && o.until>Date.now() && String(o.scope).includes('auth/drive.file')) return o; }catch(e){} return null; }
   const API='https://www.googleapis.com/drive/v3/';
   const UP='https://www.googleapis.com/upload/drive/v3/files';
   const FOLDER_NAME='영상도우미 곡 보관함';
-  let token=null, tokenAt=0, client=null, pending=null, folderId=null, cache=null;
+  let token=null, until=0, client=null, pending=null, folderId=null, cache=null;
 
   function loadGis(){
     if(window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
@@ -15,8 +19,8 @@ const SONGS = (()=>{
   }
   async function prepare(clientId){
     if(!clientId) return false; await loadGis();
-    client=google.accounts.oauth2.initTokenClient({client_id:clientId, scope:SCOPE,
-      callback:r=>{ const p=pending; pending=null; if(!p) return; if(r.error) p.rej(new Error(r.error_description||r.error)); else { token=r.access_token; tokenAt=Date.now(); p.res(token); } },
+    client=google.accounts.oauth2.initTokenClient({client_id:clientId, scope:SCOPES,
+      callback:r=>{ const p=pending; pending=null; if(!p) return; if(r.error) p.rej(new Error(r.error_description||r.error)); else { token=r.access_token; saveTok(token, r.expires_in, r.scope); until=Date.now()+((+r.expires_in||3600)-300)*1000; p.res(token); } },
       error_callback:e=>{ const p=pending; pending=null; if(p) p.rej(new Error(e && e.type==='popup_closed' ? '로그인 창이 닫혔어요.' : '로그인하지 못했어요. 팝업 차단을 꺼 주세요.')); } });
     return true;
   }
@@ -24,7 +28,7 @@ const SONGS = (()=>{
     if(!client) return Promise.reject(new Error('구글 로그인 도구가 아직 준비되지 않았어요. 잠시 뒤 다시 눌러 주세요.'));
     return new Promise((res,rej)=>{ pending={res,rej}; client.requestAccessToken({prompt: token ? '' : 'select_account'}); });
   }
-  const fresh=()=>token && Date.now()-tokenAt < 55*60*1000;
+  const fresh=()=>{ if(token && Date.now()<until) return true; const o=loadTok(); if(o){ token=o.t; until=o.until; return true; } return false; };
   async function api(method, path, body){
     if(!fresh()) throw Object.assign(new Error('로그인이 만료됐어요. 다시 로그인해 주세요.'), {code:'auth'});
     const r=await fetch(API+path, {method, headers:{Authorization:'Bearer '+token, ...(body?{'Content-Type':'application/json'}:{})}, body: body?JSON.stringify(body):undefined});
