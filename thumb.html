@@ -941,7 +941,11 @@ async function ocrOuter(file, msg, opt={}){
   for(let i=0;i<out.length;i++) for(const [re,to] of FIX) out[i]=out[i].replace(re,to);
   return {text: out.join('\n'), lines: out, used, _box:[x0,top,cw,bot-top]};
 }
-window.ocrOuter = ocrOuter;
+// 주보 읽기는 한 번에 하나씩 (안쪽 면과 바깥 면을 같이 넣어도 글자 읽기 도구 설정이 서로 엉키지 않게)
+let OCR_Q=Promise.resolve();
+const oneAtATime=fn=>(...a)=>{ const r=OCR_Q.then(()=>fn(...a)); OCR_Q=r.catch(()=>{}); return r; };
+window.ocrOuter = oneAtATime(ocrOuter);
+window.ocrBulletin = oneAtATime(ocrBulletin);
 
 const esc = s => String(s??'—').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function matchPreacher(name){
