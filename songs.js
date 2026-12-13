@@ -91,7 +91,7 @@ const SONGS = (()=>{
       out=out.concat(j.files||[]); pt=j.nextPageToken||'';
     }while(pt);
     cache=out.map(f=>{ const p=f.appProperties||{}; const title=p.title||titleFromFile(f.name);
-      return {id:f.id, name:f.name, size:+f.size||0, title, key:norm(title), kind:p.kind||'', fmt:p.fmt||'', source:p.source||'', created:f.createdTime}; })
+      return {id:f.id, name:f.name, size:+f.size||0, title, key:norm(title), kind:p.kind||'', no:p.no?+p.no:null, fmt:p.fmt||'', source:p.source||'', created:f.createdTime}; })
       .sort((a,b)=>a.title.localeCompare(b.title,'ko'));
     return cache;
   }
@@ -102,12 +102,19 @@ const SONGS = (()=>{
     return all.map(s=>({...s, score:similar(k, s.key)})).filter(s=>s.score>=0.45).sort((a,b)=>b.score-a.score).slice(0,n);
   }
   /* 보관함에 넣기 (이어 올리기 방식이라 큰 파일도 괜찮아요) */
-  async function add(file, {title, kind='결단송', source=''}={}, onProgress){
+  /* 찬송가 파일 이름에서 장 번호: "장" 앞 숫자를 먼저, 없으면 첫 숫자 (앞자리 0 괜찮음) */
+  function hymnNo(name){
+    const b=String(name||'').replace(/\.[^.]+$/,'');
+    let m=b.match(/0*(\d{1,3})\s*장/); if(!m) m=b.match(/(?:^|\D)0*(\d{1,3})(?!\d)/);
+    const n=m?parseInt(m[1],10):NaN; return n>=1&&n<=700?n:null;
+  }
+  async function findHymn(no){ const all=await list(); return all.filter(s=>s.no===+no); }
+  async function add(file, {title, kind='결단송', source='', no=null}={}, onProgress){
     const fid=await folder(); const fmt=await sniff(file);
     title=(title||titleFromFile(file.name)).trim();
     const ext=(file.name.match(/\.[^.]+$/)||[''])[0];
     const meta={name: title + (/wide/i.test(file.name)?'_Wide':'') + ext, parents:[fid],
-      appProperties:{title:cut(title,110), kind:cut(kind,110), fmt, source:cut(source,110)}};
+      appProperties:{title:cut(title,110), kind:cut(kind,110), fmt, source:cut(source,110), ...(no?{no:String(no)}:{})}};
     if(!fresh()) throw Object.assign(new Error('로그인이 만료됐어요. 다시 로그인해 주세요.'), {code:'auth'});
     const r=await fetch(UP+'?uploadType=resumable&fields=id,name,size', {method:'POST', headers:{Authorization:'Bearer '+token, 'Content-Type':'application/json; charset=UTF-8',
       'X-Upload-Content-Type': file.type||'application/octet-stream', 'X-Upload-Content-Length': String(file.size)}, body:JSON.stringify(meta)});
@@ -136,5 +143,5 @@ const SONGS = (()=>{
     return { blog:`https://${BLOG}/search/${encodeURIComponent(t)}`,
              google:`https://www.google.com/search?q=${encodeURIComponent(`site:${BLOG} ${t}`)}` }; };
 
-  return { prepare, signIn, get signedIn(){ return fresh(); }, list, find, add, download, rename, remove, norm, similar, titleFromFile, sniff, searchLinks, BLOG };
+  return { hymnNo, findHymn, prepare, signIn, get signedIn(){ return fresh(); }, list, find, add, download, rename, remove, norm, similar, titleFromFile, sniff, searchLinks, BLOG };
 })();

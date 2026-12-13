@@ -79,6 +79,17 @@
   </div>
 
   <div class="card">
+    <h2>찬송가 전집 한꺼번에 넣기</h2>
+    <p class="sub">찬송가 폴더를 통째로 고르면 파일 이름에서 장 번호를 읽어 "새찬송가 115장"처럼 저장해요. 이미 있는 장은 건너뛰니까, 중간에 끊겨도 다시 고르면 이어서 넣어요.</p>
+    <div class="row"><button class="btn primary" id="hDir">폴더 고르기</button><button class="btn" id="hFiles">파일 여러 개 고르기</button>
+      <input type="file" id="hDirIn" class="hidden" webkitdirectory multiple><input type="file" id="hFilesIn" class="hidden" multiple accept=".ppt,.pptx">
+      <button class="btn hidden" id="hStop">멈추기</button></div>
+    <div class="bar hidden" id="hBar"><i></i></div>
+    <div class="msg" id="hMsg"></div>
+    <details id="hLogBox" class="hidden" style="margin-top:6px"><summary style="cursor:pointer;color:var(--sub);font-size:14px">자세히 보기</summary><div id="hLog" style="font-size:13.5px;color:var(--sub);max-height:220px;overflow:auto;margin-top:6px"></div></details>
+  </div>
+
+  <div class="card">
     <div class="row"><h2 class="grow" style="margin:0">보관함 전체 <span id="count" style="color:var(--sub);font-weight:500;font-size:14px"></span></h2><input type="text" id="filter" placeholder="목록에서 찾기" style="max-width:240px"><button class="btn sm" id="reload">새로고침</button></div>
     <div id="all" style="margin-top:8px"><div class="empty">로그인하면 보관함 목록이 보여요.</div></div>
   </div>
@@ -188,6 +199,39 @@ function drawAll(){
   $('count').textContent=`${ALL.length}곡`+(f?` 중 ${rows.length}곡`:'');
   if(!rows.length){ box.innerHTML=`<div class="empty">${ALL.length?'맞는 곡이 없어요.':'아직 비어 있어요. 위에서 곡을 찾아 넣으면 여기에 쌓여요.'}</div>`; return; }
   rows.forEach(s=>box.appendChild(songRow(s,{manage:true})));
+}
+/* 찬송가 전집 */
+$('hDir').onclick=()=>$('hDirIn').click(); $('hFiles').onclick=()=>$('hFilesIn').click();
+$('hDirIn').onchange=e=>{ bulk([...e.target.files]); e.target.value=''; };
+$('hFilesIn').onchange=e=>{ bulk([...e.target.files]); e.target.value=''; };
+let hStop=false; $('hStop').onclick=()=>{ hStop=true; $('hStop').textContent='멈추는 중…'; };
+async function bulk(files){
+  if(!SONGS.signedIn){ setMsg($('hMsg'),'먼저 위에서 교회 구글 계정으로 로그인해 주세요.','bad'); return; }
+  files=files.filter(f=>/\.pptx?$/i.test(f.name) && !f.name.startsWith('~$') && !f.name.startsWith('.'));
+  const log=$('hLog'); log.innerHTML=''; $('hLogBox').classList.remove('hidden');
+  const L=t=>{ const d=document.createElement('div'); d.textContent=t; log.prepend(d); };
+  const byNo=new Map(), skipped=[];
+  for(const f of files){ const n=SONGS.hymnNo(f.name); if(!n){ skipped.push(f.name); continue; }
+    const cur=byNo.get(n); if(!cur || (/\.pptx$/i.test(f.name) && !/\.pptx$/i.test(cur.name))) byNo.set(n,f); }   // 같은 장이 둘이면 pptx를 씀
+  skipped.forEach(n=>L('장 번호를 못 읽어서 건너뜀: '+n));
+  if(!byNo.size){ setMsg($('hMsg'),'장 번호가 있는 PPT 파일을 찾지 못했어요.','bad'); return; }
+  let have; try{ have=new Set((await SONGS.list(true)).filter(s=>s.no).map(s=>s.no)); }catch(e){ onErr(e,$('hMsg')); return; }
+  const todo=[...byNo.entries()].sort((a,b)=>a[0]-b[0]).filter(([n])=>!have.has(n));
+  const total=todo.reduce((a,[,f])=>a+f.size,0); let done=0, ok=0, fail=0;
+  if(!todo.length){ setMsg($('hMsg'),`${byNo.size}장 모두 이미 보관함에 있어요.`,'ok'); return; }
+  hStop=false; $('hStop').textContent='멈추기'; $('hStop').classList.remove('hidden'); $('hDir').disabled=$('hFiles').disabled=true;
+  $('hBar').classList.remove('hidden'); const bar=$('hBar').firstElementChild;
+  for(const [n,f] of todo){
+    if(hStop) break;
+    setMsg($('hMsg'),`${n}장 올리는 중… (${ok+fail+1}/${todo.length}${have.size?`, 이미 있는 ${byNo.size-todo.length}장은 건너뜀`:''})`);
+    try{ await SONGS.add(f,{title:`새찬송가 ${n}장`, kind:'찬송가', no:n}, p=>bar.style.width=Math.round((done+p*f.size)/total*100)+'%'); ok++; }
+    catch(e){ fail++; L(`${n}장 실패: ${e.message}`); if(e.code==='auth'||e.code==='api_off'){ setMsg($('hMsg'),e.message,'bad'); break; } }
+    done+=f.size; bar.style.width=Math.round(done/total*100)+'%';
+  }
+  $('hStop').classList.add('hidden'); $('hDir').disabled=$('hFiles').disabled=false;
+  if(!($('hMsg').className.includes('bad')))
+    setMsg($('hMsg'), `${ok}장 넣었어요`+(fail?`, ${fail}장 실패 (다시 고르면 실패한 장만 이어서 넣어요)`:'')+(hStop?' · 멈췄어요. 다시 고르면 이어서 넣어요.':'')+(skipped.length?` · 번호 없는 파일 ${skipped.length}개 건너뜀`:''), fail?'warn':'ok');
+  renderAll(true);
 }
 $('filter').oninput=drawAll; $('reload').onclick=()=>{ if(needLogin()) return; renderAll(true); };
 
