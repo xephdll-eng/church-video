@@ -836,6 +836,64 @@ async function ocrBulletin(file, msg){
 }
 
 
+/* ---------- 주보 바깥 면: 성도의 교제(광고) 칸 읽기 ----------
+   돌려주는 값: {text:'▣ 예배\n오늘은 …\n▣ 알림\n· 성장세미나: …\n| 칸 | 칸 |\n- 모집 분야: …', lines:[…]}
+   ▣ 묶음 제목 · 항목 - 항목 아래 줄 | 표 한 줄 */
+const NEWS_HEAD_RE=/^(?:\S\s+)?(예\s*배|여\s*배|알\s*림|\d{1,2}\s*월\s*행\s*사\s*계\s*획|행\s*사\s*계\s*획|교\s*회\s*소\s*식|소\s*식|광\s*고)$/;
+function grayBarY(img, x0, x1, yFrom, yTo){   // '선교현황' 같은 회색 띠의 위쪽 y
+  const c=img.getContext('2d'), w=x1-x0, d=c.getImageData(x0,yFrom,w,yTo-yFrom).data; let run=0;
+  for(let y=0;y<yTo-yFrom;y++){ let n=0;
+    for(let x=0;x<w;x+=2){ const i=(y*w+x)*4, r=d[i],g=d[i+1],b=d[i+2], v=(r+g+b)/3; if(v>110 && v<215 && Math.max(r,g,b)-Math.min(r,g,b)<45) n++; }
+    if(n/(w/2)>0.8){ if(++run>=8) return yFrom+y-7; } else run=0; }
+  return null;
+}
+async function ocrOuter(file, msg){
+  const raw = await loadImg(URL.createObjectURL(file));
+  const NW = raw.width/raw.height>1.5 ? 2048 : 1366, NH=Math.round(raw.height*NW/raw.width);
+  const img=document.createElement('canvas'); img.width=NW; img.height=NH;
+  { const x=img.getContext('2d'); x.imageSmoothingQuality='high'; x.fillStyle='#fff'; x.fillRect(0,0,NW,NH); x.drawImage(raw,0,0,NW,NH); }
+  const W3 = NW>=2048 ? Math.round(NW/3) : NW;
+  const top=Math.round(NH*0.068);
+  const bot=grayBarY(img, Math.round(W3*0.08), Math.round(W3*0.9), Math.round(NH*0.35), Math.round(NH*0.95)) || Math.round(NH*0.685);
+  const SC=2, x0=Math.round(W3*0.02), cw=Math.round(W3*0.96);
+  const crop=makeCanvas(img, x0, top, cw, bot-top-4, SC);
+  const w=await getWorker(msg);
+  msg('광고 칸을 읽는 중이에요… (10~20초)');
+  await w.setParameters({ tessedit_pageseg_mode: '6' });
+  const lines=(await w.recognize(crop, {}, {blocks:true})).data.lines;
+  await w.setParameters({ tessedit_pageseg_mode: '3' });
+  // 단어를 높이로 묶어 한 줄씩
+  let ws=lines.flatMap(l=>l.words).filter(x=>x.text && x.text.trim());
+  const hs=ws.map(x=>x.bbox.y1-x.bbox.y0).sort((a,b)=>a-b), mh=hs[Math.floor(hs.length/2)]||30;
+  ws=ws.filter(x=>!(/^[|│¦\[\]!]$/.test(x.text.trim()) && (x.bbox.x1-x.bbox.x0)<mh*0.3));   // 표 세로줄·티끌
+  ws.sort((a,b)=>(a.bbox.y0+a.bbox.y1)-(b.bbox.y0+b.bbox.y1));
+  const groups=[];
+  for(const x of ws){ const cy=(x.bbox.y0+x.bbox.y1)/2, g=groups[groups.length-1];
+    if(g && Math.abs(cy-g.cy)<mh*0.6){ g.ws.push(x); g.cy=(g.cy*(g.ws.length-1)+cy)/g.ws.length; } else groups.push({cy, ws:[x]}); }
+  const fix=s=>s.replace(/[|│¦]/g,' ').replace(/\s+/g,' ').replace(/\s*([:,])\s*/g,'$1 ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s+$/,'').trim();
+  const out=[]; let sec=null, items=0;
+  for(const g of groups){
+    const sw=g.ws.sort((a,b)=>a.bbox.x0-b.bbox.x0), cw2=sw.filter(x=>/[가-힣0-9A-Za-z\-–]/.test(x.text));   // 칸 나누기는 티끌(、_ …)을 빼고
+    if(!cw2.length) continue; const segs=[[cw2[0]]];
+    for(let i=1;i<cw2.length;i++){ if(cw2[i].bbox.x0-cw2[i-1].bbox.x1 > mh*1.3) segs.push([cw2[i]]); else segs[segs.length-1].push(cw2[i]); }
+    const txt=joinWords(sw);
+    if(!/[가-힣0-9]/.test(txt)) continue;
+    if(segs.length>=3){ const cells=segs.map(s=>fix(joinWords(s)).replace(/^[^가-힣0-9A-Za-z(-]+|[^가-힣0-9A-Za-z)]+$/g,'')).filter(c=>(/[가-힣0-9]/.test(c) && !/^[1lI]$/.test(c)) || /^[-–]$/.test(c));
+      out.push('| '+cells.join(' | ')); continue; }
+    const head=txt.replace(/^([^가-힣0-9(]|[A-Za-z](?=\s))+\s*/,'').trim();
+    const hm=NEWS_HEAD_RE.exec(head.replace(/\s+/g,' '));
+    if(hm){ sec=hm[1].replace(/\s+/g,'').replace(/^여배$/,'예배').replace(/(\d+월)(행사계획)/,'$1 $2'); out.push('▣ '+sec); items=0; continue; }
+    if(/^[\-–—ㅡ~=]/.test(txt.trim())){ out.push('- '+fix(head)); continue; }
+    if(sec==='예배' && !items){ out.push(fix(head)); continue; }
+    out.push('· '+fix(head)); items++;
+  }
+  // 자주 틀리는 글자 몇 가지
+  const FIX=[[/여배/g,'예배'],[/예바실/g,'예배실'],[/시무실/g,'사무실'],[/찬잉/g,'찬양'],[/세미냐/g,'세미나'],[/(^|\| )(\d)\s+(?=[가-힣])/g,'$1$2']];
+  for(let i=0;i<out.length;i++) for(const [re,to] of FIX) out[i]=out[i].replace(re,to);
+  return {text: out.join('\n'), lines: out, _box:[x0,top,cw,bot-top]};
+}
+window.ocrOuter = ocrOuter;
+
 const esc = s => String(s??'—').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function matchPreacher(name){
   if(!name) return null;

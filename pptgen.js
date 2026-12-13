@@ -244,9 +244,121 @@ const PPT = (()=>{
         if(title && gt) deck.setText(title, gt); if(rest[0]) deck.setText(rest[0], gl[i]); if(rest[1]) deck.setText(rest[1], gl[i+1]||''); }
       P.gyo.forEach(s=>deck.removeSlide(s)); ok(`교독문: ${gt} (${k}장)`); }
     else if(P.gyo.length && gt){ P.gyo.forEach(s=>{ const t=findShape(deck,s,RE_GYO); if(t) deck.setText(t, gt); }); warn(`교독문: 본문 글이 비어 있어서 제목만 "${gt}"로 바꿨어요. 본문은 직접 고쳐 주세요.`); }
-    same('광고(성도의 교제): 아직 자동으로 바꾸지 않아요. 지난주 광고 그대로니 직접 고쳐 주세요.');
+    // 광고 (성도의 교제)
+    if(d.news && d.news.trim()) fillNews(deck, d.news, ok, warn);
+    else same('광고(성도의 교제): 주보 바깥 면 사진을 넣지 않아서 지난주 광고를 그대로 뒀어요.');
     return rep;
   }
 
-  return {fill, Deck, NS, T, parseRef, refTitle, refShort, refHead, analyse, findShape, RE_GYO, RE_ROLE, RE_VHEAD, BOOKS};
+  /* ---------- 광고(성도의 교제) ----------
+     글 형식:  ▣ 묶음 제목 / 그냥 줄 = 묶음 첫머리 글 / · 항목 / - 항목 아래 줄 / | 칸 | 칸 = 표 한 줄 */
+  const RE_NEWS=/^\s*[▣⋅·•]/;
+  function parseNews(text){
+    const secs=[]; let sec=null, item=null;
+    const newSec=t=>{ sec={title:t, intro:[], items:[]}; secs.push(sec); item=null; };
+    for(const raw of String(text||'').split('\n')){ const line=raw.trim(); if(!line) continue;
+      if(/^▣/.test(line)){ newSec(line.replace(/^▣\s*/,'')); continue; }
+      if(!sec) newSec('');
+      if(/^[·⋅•]/.test(line)){ item={text:line.replace(/^[·⋅•]\s*/,''), subs:[], table:[]}; sec.items.push(item); continue; }
+      if(/^\|/.test(line)){ const cells=line.replace(/^\|/,'').replace(/\|\s*$/,'').split('|').map(c=>c.trim());
+        if(!item){ item={text:'', subs:[], table:[]}; sec.items.push(item); } item.table.push(cells); continue; }
+      const t=/^[-–]/.test(line) ? line.replace(/^[-–]\s*/,'- ') : line;
+      if(item) item.subs.push(t); else sec.intro.push(t);
+    }
+    return secs;
+  }
+  const units=s=>[...String(s)].reduce((n,c)=>n+(/[가-힣ㄱ-ㅎ一-龥▣⋅·]/.test(c)?1:0.55),0);
+  let CAP=15; const nLines=s=>Math.max(1,Math.ceil(units(s)/CAP));   // CAP: 40pt 글자로 한 줄에 들어가는 글자 수 (글상자 폭에 따라 정함)
+  const LH=609600, MAXL=9;
+  const itemParas=it=>{ const P=[];
+    if(it.text){ const m=/^([^:：]{1,24})([:：])\s*(.*)$/.exec(it.text);
+      P.push(m ? [{t:'⋅'},{t:m[1].trim(),b:1},{t:':',b:1},{t:m[3]?' '+m[3]:''}] : [{t:'⋅'},{t:it.text,b:1}]); }
+    it.subs.forEach(x=>P.push([{t:x}])); return P; };
+  const parasLines=P=>P.reduce((n,p)=>n+nLines(p.map(r=>r.t).join('')),0);
+  /* 묶음마다 슬라이드 나누기: 표가 없고 9줄 안이면 한 장, 아니면 항목마다 한 장 (묶음 제목은 첫 장에) */
+  function planNews(secs){
+    const slides=[];
+    for(const sec of secs){
+      const head=[]; if(sec.title) head.push([{t:'▣ '+sec.title,b:1,sz:4400}]); sec.intro.forEach(x=>head.push([{t:x}]));
+      const its=sec.items.map(it=>({paras:itemParas(it), table:it.table}));
+      const whole=head.concat(...its.map(x=>x.paras));
+      if(parasLines(whole)<=MAXL && !its.some(x=>x.table.length)){ slides.push({paras:whole, table:[]}); continue; }
+      // 표·아래 줄 없는 짧은 항목들(행사계획 같은 것)은 9줄씩 모아 담음
+      if(its.length && its.every(x=>!x.table.length && x.paras.length===1 && parasLines(x.paras)<=3)){
+        let cur=head.slice(); for(const it of its){ if(cur.length && parasLines(cur.concat(it.paras))>MAXL){ slides.push({paras:cur, table:[]}); cur=[]; } cur=cur.concat(it.paras); }
+        if(cur.length) slides.push({paras:cur, table:[]}); continue; }
+      let first=true;
+      if(sec.intro.length || !its.length){ slides.push({paras:head, table:[]}); first=false; }
+      for(const it of its){ slides.push({paras:first?head.concat(it.paras):it.paras, table:it.table}); first=false; }
+    }
+    return slides;
+  }
+  function newsBlock(deck){
+    const S=deck.slides(), first=s=>(deck.texts(s)[0]||'').trim();
+    const i=S.findIndex(s=>/^▣/.test(first(s))); if(i<0) return null;
+    let j=i; while(j<S.length && RE_NEWS.test(first(S[j]))) j++;
+    return {i, j, slides:S.slice(i,j)};
+  }
+  function writeParas(sp, paras){
+    const body=all(sp,NS.p,'txBody')[0], doc=sp.ownerDocument; const ps=kids(body,NS.a,'p');
+    const pPr=(kids(ps[0],NS.a,'pPr')[0]||null);
+    const r0=all(sp,NS.a,'r')[0], rPr0=r0 && kids(r0,NS.a,'rPr')[0];
+    ps.forEach(p=>p.remove());
+    for(const runs of paras){
+      const np=doc.createElementNS(NS.a,'a:p'); if(pPr) np.appendChild(pPr.cloneNode(true));
+      for(const r of runs){ if(!r.t) continue; const nr=doc.createElementNS(NS.a,'a:r');
+        const rp=rPr0 ? rPr0.cloneNode(true) : doc.createElementNS(NS.a,'a:rPr'); rp.removeAttribute('err');
+        rp.setAttribute('lang','ko-KR'); rp.setAttribute('sz', String(r.sz||4000)); rp.setAttribute('b', r.b?'1':'0');
+        nr.appendChild(rp); const t=doc.createElementNS(NS.a,'a:t'); t.textContent=r.t; if(/^\s|\s$/.test(r.t)) t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve'); nr.appendChild(t); np.appendChild(nr); }
+      body.appendChild(np);
+    }
+  }
+  const xmlEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  // 표 머리줄: 나이·연도·번호·이름(성도) 같은 값이 없는 줄
+  const isHeadRow=r=>!r.some(c=>/\d+\s*(세|년)|이상|이하|이전|이후|^\d{4}-\d+$|^\d+$|성도|집사|권사|장로/.test(c));
+  function tableFrame(rows, x, y, id, maxH, maxW){
+    const n=Math.max(...rows.map(r=>r.length)); rows=rows.map(r=>r.concat(Array(n-r.length).fill('')));
+    const totalW=Math.min(maxW, n*1900000);
+    const want=[...Array(n).keys()].map(k=>Math.max(...rows.map(r=>units(r[k])))+1.6), sum=want.reduce((a,b)=>a+b,0);
+    const ws=want.map(u=>Math.round(totalW*u/sum));
+    let rh=520000, sz=n>=4?2200:2400; if(rows.length*rh>maxH){ rh=Math.max(380000, Math.floor(maxH/rows.length)); sz=rh<450000?2000:2200; }
+    const ln=t=>`<a:${t} w="3556" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:prstDash val="dot"/><a:round/><a:headEnd type="none" w="med" len="med"/><a:tailEnd type="none" w="med" len="med"/></a:${t}>`;
+    const font='<a:latin typeface="함초롬돋움" panose="020B0604000101010101" pitchFamily="50" charset="-127"/><a:ea typeface="함초롬돋움" panose="020B0604000101010101" pitchFamily="50" charset="-127"/>';
+    const tc=(t,b)=>`<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr marL="0" marR="0" algn="ctr" fontAlgn="ctr"><a:buNone/></a:pPr>${t?`<a:r><a:rPr lang="ko-KR" sz="${sz}" b="${b?1:0}" i="0" spc="-50"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:effectLst/>${font}</a:rPr><a:t>${xmlEsc(t)}</a:t></a:r>`:''}<a:endParaRPr lang="ko-KR" sz="${sz}" b="0" i="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill>${font}</a:endParaRPr></a:p></a:txBody><a:tcPr marL="64770" marR="64770" marT="17907" marB="17907" anchor="ctr">${ln('lnL')}${ln('lnR')}${ln('lnT')}${ln('lnB')}<a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:tcPr></a:tc>`;
+    const W=ws.reduce((a,b)=>a+b,0), H=rh*rows.length;
+    return `<p:graphicFrame xmlns:p="${NS.p}" xmlns:a="${NS.a}"><p:nvGraphicFramePr><p:cNvPr id="${id}" name="표 ${id}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>`+
+      `<p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${W}" cy="${H}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/><a:tblGrid>${ws.map(w=>`<a:gridCol w="${w}"/>`).join('')}</a:tblGrid>`+
+      rows.map(r=>{ const h=isHeadRow(r); return `<a:tr h="${rh}">${r.map(c=>tc(c,h)).join('')}</a:tr>`; }).join('')+`</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+  }
+  function fillNews(deck, text, ok, warn){
+    const B=newsBlock(deck); if(!B){ warn('광고: 지난 PPT에서 광고 자리(▣로 시작하는 슬라이드)를 찾지 못했어요.'); return; }
+    const secs=parseNews(text);
+    const tmpl=B.slides.find(s=>!all(deck.doc(s).documentElement,NS.a,'tbl').length)||B.slides[0];
+    const {cx:SW, cy:SH}=deck.size(); let tables=0;
+    // 글상자가 화면 오른쪽 밖까지 넓으면 화면 안으로 줄임 (글이 잘리지 않고 다음 줄로 넘어가게)
+    { const sp0=deck.shapes(tmpl)[0], o=sp0&&all(sp0,NS.a,'off')[0]; const bx=o?+o.getAttribute('x'):4185528; const e0=sp0&&all(sp0,NS.a,'ext').find(e=>e.parentNode.localName==='xfrm');
+      const bw=Math.min(e0?+e0.getAttribute('cx'):8000000, SW-bx-150000); CAP=Math.max(8, Math.floor((bw-182880)/12700/39.5)); }
+    const plan=planNews(secs); if(!plan.length){ warn('광고: 글이 비어 있어서 지난주 광고를 그대로 뒀어요.'); return; }
+    plan.forEach((pl,k)=>{
+      const ns=deck.cloneSlide(tmpl, B.i+k), root=deck.doc(ns).documentElement, tree=all(root,NS.p,'spTree')[0];
+      all(root,NS.p,'graphicFrame').forEach(e=>e.remove());
+      const sp=deck.shapes(ns)[0]; if(!sp) return;
+      deck.shapes(ns).slice(1).forEach(e=>e.remove());
+      writeParas(sp, pl.paras);
+      const off=all(sp,NS.a,'off')[0], ext=all(sp,NS.a,'ext').find(e=>e.parentNode.localName==='xfrm');
+      const lines=parasLines(pl.paras), top=off?+off.getAttribute('y'):958265;
+      const x0=off?+off.getAttribute('x'):4185528; if(ext){ ext.setAttribute('cy', String(Math.round(lines*LH+92000))); ext.setAttribute('cx', String(Math.min(+ext.getAttribute('cx'), SW-x0-150000))); }
+      if(pl.table.length){ tables++;
+        const ids=all(root,NS.p,'cNvPr').map(e=>+e.getAttribute('id')||0); const y=top+lines*LH+250000, x=(off?+off.getAttribute('x'):4185528)+300000;
+        const fr=new DOMParser().parseFromString(tableFrame(pl.table, x, y, Math.max(1,...ids)+1, SH-200000-y, SW-x-250000),'application/xml').documentElement;
+        const ext2=kids(tree,NS.p,'extLst')[0]; tree.insertBefore(root.ownerDocument.importNode(fr,true), ext2||null);
+        const n=Math.max(...pl.table.map(r=>r.length)); if(pl.table.some(r=>r.length!==n)) warn(`광고 표 "${(pl.paras[pl.paras.length-1]||[]).map(r=>r.t).join('').slice(0,20)}…": 줄마다 칸 수가 달라요. 빈 칸을 확인해 주세요.`);
+      }
+      if(lines>11) warn(`광고 ${B.i+k+1}번째 슬라이드: 글이 길어서 화면을 넘칠 수 있어요.`);
+    });
+    B.slides.forEach(s=>deck.removeSlide(s));
+    ok(`광고: ${secs.length}묶음을 슬라이드 ${plan.length}장으로 바꿨어요${tables?` (표 ${tables}개)`:''}.`);
+  }
+
+  return {fill, parseNews, planNews, Deck, NS, T, parseRef, refTitle, refShort, refHead, analyse, findShape, RE_GYO, RE_ROLE, RE_VHEAD, BOOKS};
 })();

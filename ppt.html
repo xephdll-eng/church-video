@@ -53,6 +53,7 @@
     <div class="grid">
       <div class="drop" id="dTpl"><b>지난주 PPT (.pptx)</b><small>끌어다 놓거나 눌러서 고르세요</small><input type="file" id="fTpl" class="hidden" accept=".pptx"></div>
       <div class="drop" id="dBul"><b>주보 안쪽 면 사진</b><small>예배 순서가 있는 면</small><input type="file" id="fBul" class="hidden" accept="image/*"></div>
+      <div class="drop" id="dOut"><b>주보 바깥 면 사진 (광고)</b><small>성도의 교제(광고)가 있는 면 · 없으면 지난주 광고 그대로</small><input type="file" id="fOut" class="hidden" accept="image/*"></div>
     </div>
     <div class="msg" id="m1"></div>
   </div>
@@ -93,8 +94,9 @@
           <div class="f"><label>교독문 제목</label><input type="text" id="vGyoTitle" placeholder="구주강림(2)"></div>
         </div>
         <div class="f"><label>교독문 본문 (한 줄씩: 인도자 → 다같이 → 인도자 …, 두 줄이 한 장)</label><textarea id="vGyo" style="min-height:180px"></textarea><div class="hint" id="gyoHint">주보 아래 교독문 칸을 사진에서 읽어 넣었어요. 띄어쓰기와 글자가 자주 틀려요 — 꼭 고쳐 주세요.</div></div>
+        <div class="f"><label>광고 (성도의 교제) · 바깥 면 사진에서 읽어요</label><textarea id="vNews" style="min-height:260px" placeholder="▣ 예배&#10;오늘은 대강절 세 번째 주일입니다.&#10;▣ 알림&#10;· 성장세미나(2): 오늘 오후 2시 오후찬양예배, 3층 예배실&#10;· 새가족: 예수님의 이름으로 사랑하며 축복합니다.&#10;| 번 호 | 이 름 | 인도자 | 구 역 | 기 관&#10;| 2026-36 | 김정목 성도 | 자진 | 210 | 5남"></textarea><div class="hint">줄 맨 앞 표시: <b>▣</b> 묶음 제목 · <b>·</b> 항목 (한 장씩) · <b>-</b> 항목 아래 줄 · <b>|</b> 표 한 줄 (칸은 | 로 나눠요). 짧은 묶음(행사계획 등)은 한 장에 모아요. 비워 두면 지난주 광고를 그대로 둬요. 띄어쓰기와 글자가 자주 틀려요 — 꼭 고쳐 주세요.</div></div>
       </div>
-      <div><div class="stick"><img id="bulPic" class="pic" alt="주보"><div class="hint">사진을 누르면 크게 보여요.</div></div></div>
+      <div><div class="stick"><img id="bulPic" class="pic" alt="주보 안쪽 면"><img id="outPic" class="pic hidden" alt="주보 바깥 면" style="margin-top:8px"><div class="hint">사진을 누르면 크게 보여요.</div></div></div>
     </div>
     <div class="row" style="margin-top:6px"><button class="btn primary" id="make">③ 주일 PPT 만들기</button><span id="m3" class="msg" style="margin:0"></span></div>
     <div class="rep" id="rep" style="margin-top:10px"></div>
@@ -158,6 +160,16 @@ dropper($('dBul'),$('fBul'),async f=>{
   }catch(e){ box.querySelector('small').textContent='읽지 못했어요'; say($('m1'),e.message,'bad'); $('formCard').classList.remove('hidden'); }
 });
 $('bulPic').onclick=()=>{ $('bulPic').classList.toggle('big'); $('bulPic').parentElement.classList.toggle('stick'); };
+$('outPic').onclick=()=>{ $('outPic').classList.toggle('big'); $('outPic').parentElement.classList.toggle('stick'); };
+/* 바깥 면: 성도의 교제(광고) 칸 */
+dropper($('dOut'),$('fOut'),async f=>{
+  const box=$('dOut'); box.querySelector('small').textContent='광고 칸을 읽는 중… (20초쯤 걸려요)'; $('outPic').src=URL.createObjectURL(f); $('outPic').classList.remove('hidden'); $('formCard').classList.remove('hidden');
+  try{ const w=$('gen').contentWindow; for(let i=0;i<100 && !(w.ocrOuter); i++) await new Promise(r=>setTimeout(r,200));
+    if(!w.ocrOuter) throw new Error('주보 읽기 도구를 불러오지 못했어요. 주소(https://…)로 열었는지 확인해 주세요.');
+    const R=await w.ocrOuter(f, t=>box.querySelector('small').textContent=t); $('vNews').value=R.text||'';
+    box.classList.add('done'); box.querySelector('small').textContent=`${f.name} · 다 읽었어요 (아래 광고 칸을 꼭 확인해 주세요)`;
+  }catch(e){ box.querySelector('small').textContent='읽지 못했어요'; say($('m1'),e.message||String(e),'bad'); }
+});
 
 /* 주보에서 읽은 줄 → 칸 */
 function fillForm(B){
@@ -217,7 +229,7 @@ $('make').onclick=async()=>{
     const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
     const rep=PPT.fill(deck,{ gyoNo:$('vGyoNo').value.trim(), gyoTitle:$('vGyoTitle').value.trim(), gyoLines:lines('vGyo'), hymnNo:$('vHymn').value.trim(),
       prayer1:$('vP1').value, prayer2:$('vP2').value, readRef:$('vRef').value, verses:lines('vVerses'), praise1:$('vPr1').value, praise2:$('vPr2').value,
-      title:$('vTitle').value, sermonRef:$('vSRef').value, preacher:$('vPreacher').value, songTitle:$('vSong').value.trim() }, src);
+      title:$('vTitle').value, sermonRef:$('vSRef').value, preacher:$('vPreacher').value, songTitle:$('vSong').value.trim(), news:$('vNews').value }, src);
     say($('m3'),'파일로 묶는 중…');
     const blob=await deck.build(); const date=($('vDate').value||'').replace(/\D/g,'')||'주일';
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${date}_주일오전예배.pptx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
