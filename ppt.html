@@ -87,7 +87,7 @@
           <div class="f"><label>결단송 악보</label><select id="songSel"><option value="">—</option></select><div id="songSt" class="hint"></div></div>
         </div>
         <div class="f"><label>성경봉독 본문 주소</label><input type="text" id="vRef" placeholder="눅 2:8-14 (신 89p)"><div class="hint" id="refHint"></div></div>
-        <div class="f"><label>성경봉독 본문 (한 줄에 한 절, 절 번호부터 · 절마다 한 장씩 만들어요)</label><textarea id="vVerses" placeholder="8 그 지역에 목자들이 밤에 밖에서 자기 양 떼를 지키더니&#10;9 주의 사자가 곁에 서고 …"></textarea><div class="hint">성경 앱이나 사이트에서 복사해 붙여 넣으세요. 비워 두면 절 슬라이드는 지난주 그대로예요.</div></div>
+        <details class="f" id="vVerseBox"><summary style="cursor:pointer;font-size:13.5px;color:var(--sub)">성경 본문 슬라이드도 만들기 (평소엔 안 써요 · 기본은 절 슬라이드를 빼요)</summary><textarea id="vVerses" style="margin-top:6px" placeholder="8 그 지역에 목자들이 밤에 밖에서 자기 양 떼를 지키더니&#10;9 주의 사자가 곁에 서고 …"></textarea><div class="hint">한 줄에 한 절씩 붙여 넣으면 절마다 한 장씩 만들어요.</div></details>
         <div class="row">
           <div class="f" style="max-width:120px"><label>교독문 번호</label><input type="text" id="vGyoNo" inputmode="numeric"></div>
           <div class="f"><label>교독문 제목</label><input type="text" id="vGyoTitle" placeholder="구주강림(2)"></div>

@@ -232,8 +232,7 @@ const PPT = (()=>{
       vs.forEach((line,i)=>{ const ns=deck.cloneSlide(tmpl, p0+i); const sh=deck.shapes(ns); const head=sh.find(sp=>deck.shapeText(sp).some(t=>RE_VHEAD.test(t.trim())));
         if(head && ref) deck.setText(head, refHead(ref)); const body=sh.find(sp=>sp!==head); if(body) deck.setText(body, line); });
       P.verses.forEach(s=>deck.removeSlide(s)); ok(`성경 본문: ${vs.length}절을 넣었어요.`); }
-    else if(P.verses.length){ P.verses.forEach(s=>{ const head=deck.shapes(s).find(sp=>deck.shapeText(sp).some(t=>RE_VHEAD.test(t.trim()))); if(head && ref) deck.setText(head, refHead(ref)); });
-      warn('성경 본문: 본문 글이 비어 있어서 절 슬라이드는 지난주 내용 그대로예요. 직접 고쳐 주세요.'); }
+    else if(P.verses.length){ P.verses.forEach(s=>deck.removeSlide(s)); ok(`성경 본문 슬라이드 ${P.verses.length}장은 뺐어요 (봉독은 성경책으로 읽어요).`); }
     // 찬송
     if(src.hymn){ const n=replaceBlock(P.hymn, src.hymn, '찬송'); if(n) ok(`찬송: ${d.hymnNo}장 ${n}장을 넣었어요.`); }
     else if(d.hymnNo) warn(`찬송: ${d.hymnNo}장을 보관함에서 찾지 못해서 지난주 찬송을 그대로 뒀어요.`);
