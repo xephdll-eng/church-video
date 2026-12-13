@@ -114,8 +114,11 @@ const SONGS = (()=>{
   }
   async function findHymn(no){ const all=await list(); return all.filter(s=>s.no===+no); }
   async function add(file, {title, kind='결단송', source='', no=null}={}, onProgress){
-    const fid=await folder(); const fmt=await sniff(file);
+    const fid=await folder(); let fmt=await sniff(file);
     title=(title||titleFromFile(file.name)).trim();
+    // 예전 .ppt는 올리기 전에 .pptx로 바꿔서 저장 (주일 PPT에 바로 끼워 넣을 수 있게, 같은 곡이 두 개 생기지 않게)
+    let converted=false;
+    if(fmt==='ppt'){ try{ onProgress&&onProgress(0.05); file=await convertFile(file); fmt='pptx'; converted=true; }catch(e){ console.warn('.pptx 변환', e); } }
     const ext=(file.name.match(/\.[^.]+$/)||[''])[0];
     const meta={name: title + (/wide/i.test(file.name)?'_Wide':'') + ext, parents:[fid],
       appProperties:{title:cut(title,110), kind:cut(kind,110), fmt, source:cut(source,110), ...(no?{no:String(no)}:{})}};
@@ -129,7 +132,7 @@ const SONGS = (()=>{
     const res=await new Promise(done=>{ const x=new XMLHttpRequest(); x.open('PUT',url); x.setRequestHeader('Authorization','Bearer '+token);
       x.upload.onprogress=e=>onProgress&&onProgress(e.loaded/file.size); x.onload=()=>done(x); x.onerror=()=>done(x); x.send(file); });
     if(res.status<200||res.status>=300) throw new Error('보관함에 올리다 끊겼어요. 다시 넣어 주세요.');
-    cache=null; const j=JSON.parse(res.responseText||'{}'); return {id:j.id, title, fmt};
+    cache=null; const j=JSON.parse(res.responseText||'{}'); return {id:j.id, title, fmt, converted};
   }
   async function download(id){
     if(!fresh()) throw Object.assign(new Error('로그인이 만료됐어요. 다시 로그인해 주세요.'), {code:'auth'});
@@ -141,19 +144,36 @@ const SONGS = (()=>{
     await api('PATCH','files/'+encodeURIComponent(id),{appProperties:p}); cache=null; }
   async function remove(id){ await api('PATCH','files/'+encodeURIComponent(id),{trashed:true}); cache=null; }   // 휴지통으로 (30일 안에 되살릴 수 있음)
 
-  /* 예전 .ppt 악보를 .pptx로 바꾸기 — 드라이브에서 구글 프레젠테이션으로 복사(변환)한 뒤 .pptx로 내보내고, 복사본은 바로 지워요.
-     바꾼 .pptx는 보관함에 같은 제목으로 넣어 두어 다음부터는 바로 써요 (원래 .ppt 파일은 그대로 둬요). */
+  /* 예전 .ppt → .pptx: 드라이브에 구글 프레젠테이션으로 올려(변환) .pptx로 내보내고, 변환용 파일은 바로 지워요 */
+  const PPTX_MIME='application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  async function exportPptx(gid){
+    try{
+      const r=await fetch(API+'files/'+encodeURIComponent(gid)+'/export?mimeType='+encodeURIComponent(PPTX_MIME), {headers:{Authorization:'Bearer '+token}});
+      if(!r.ok){ let why=r.status; try{ why=(await r.json()).error.message; }catch(e){} throw new Error('.pptx로 바꾸지 못했어요: '+why); }
+      return await r.blob();
+    } finally { fetch(API+'files/'+encodeURIComponent(gid), {method:'DELETE', headers:{Authorization:'Bearer '+token}}).catch(()=>{}); }
+  }
+  const pptxName=n=>String(n||'곡').replace(/\.[^.]+$/,'')+'.pptx';
+  async function convertFile(file){   // 컴퓨터에 있는 .ppt 파일 → .pptx File
+    if(!fresh()) throw Object.assign(new Error('로그인이 만료됐어요. 다시 로그인해 주세요.'), {code:'auth'});
+    const r=await fetch(UP+'?uploadType=resumable&fields=id', {method:'POST', headers:{Authorization:'Bearer '+token, 'Content-Type':'application/json; charset=UTF-8',
+      'X-Upload-Content-Type':'application/vnd.ms-powerpoint', 'X-Upload-Content-Length':String(file.size)},
+      body:JSON.stringify({name:'변환 중 (곧 지워져요) '+file.name, mimeType:'application/vnd.google-apps.presentation'})});
+    if(!r.ok){ let why=r.status; try{ why=(await r.json()).error.message; }catch(e){} throw new Error('.pptx로 바꾸려고 올리지 못했어요: '+why); }
+    const up=await fetch(r.headers.get('Location'), {method:'PUT', headers:{Authorization:'Bearer '+token}, body:file});
+    if(!up.ok) throw new Error('.pptx로 바꾸려고 올리다 끊겼어요 ('+up.status+')');
+    const gid=(await up.json()).id;
+    return new File([await exportPptx(gid)], pptxName(file.name), {type:PPTX_MIME});
+  }
+  /* 보관함에 있는 예전 .ppt → .pptx로 바꿔 같은 제목으로 저장하고, 원래 .ppt는 휴지통으로 (30일 안에 되살릴 수 있음) */
   async function toPptx(id){
     if(!fresh()) throw Object.assign(new Error('로그인이 만료됐어요. 다시 로그인해 주세요.'), {code:'auth'});
-    const all=await list(); const src=all.find(x=>x.id===id)||{title:'곡', kind:'결단송'};
+    const all=await list(); const src=all.find(x=>x.id===id)||{title:'곡', kind:'결단송', name:'곡.ppt'};
     const c=await api('POST','files/'+encodeURIComponent(id)+'/copy?fields=id',{name:'변환 중 (곧 지워져요) '+src.title, mimeType:'application/vnd.google-apps.presentation'});
-    try{
-      const r=await fetch(API+'files/'+encodeURIComponent(c.id)+'/export?mimeType='+encodeURIComponent('application/vnd.openxmlformats-officedocument.presentationml.presentation'), {headers:{Authorization:'Bearer '+token}});
-      if(!r.ok){ let why=r.status; try{ why=(await r.json()).error.message; }catch(e){} throw new Error('.pptx로 바꾸지 못했어요: '+why); }
-      const blob=await r.blob();
-      try{ await add(new File([blob], src.title+'.pptx', {type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}), {title:src.title, kind:src.kind||'결단송', source:'예전 .ppt에서 자동 변환', no:src.no}); }catch(e){ console.warn('변환본 저장', e); }
-      return blob;
-    } finally { fetch(API+'files/'+encodeURIComponent(c.id), {method:'DELETE', headers:{Authorization:'Bearer '+token}}).catch(()=>{}); }
+    const blob=await exportPptx(c.id);
+    try{ await add(new File([blob], pptxName(src.name), {type:PPTX_MIME}), {title:src.title, kind:src.kind||'결단송', source:src.source||'', no:src.no});
+      await remove(id); }catch(e){ console.warn('변환본 저장', e); }
+    return blob;
   }
 
   /* 그림의 글자 읽기 — 구글 드라이브에 그림을 구글 문서로 올리면 구글이 글자를 읽어 줘요(무료).

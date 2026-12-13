@@ -90,7 +90,7 @@
   </div>
 
   <div class="card">
-    <div class="row"><h2 class="grow" style="margin:0">보관함 전체 <span id="count" style="color:var(--sub);font-weight:500;font-size:14px"></span></h2><input type="text" id="filter" placeholder="목록에서 찾기" style="max-width:240px"><button class="btn sm" id="reload">새로고침</button></div>
+    <div class="row"><h2 class="grow" style="margin:0">보관함 전체 <span id="count" style="color:var(--sub);font-weight:500;font-size:14px"></span></h2><input type="text" id="filter" placeholder="목록에서 찾기" style="max-width:240px"><button class="btn sm hidden" id="convAll">예전 PPT 모두 .pptx로 바꾸기</button><button class="btn sm" id="reload">새로고침</button></div>
     <div id="all" style="margin-top:8px"><div class="empty">로그인하면 보관함 목록이 보여요.</div></div>
   </div>
   <p class="sub" style="text-align:center">찬양 자료 출처: <a href="https://cwy0675.tistory.com/" target="_blank" rel="noopener" style="color:var(--brand)">Praise &amp; Worship Service (cwy0675.tistory.com)</a> · 자료는 교회 안 예배용으로만, 받은 그대로 써 주세요 (CC BY-NC-ND).</p>
@@ -164,7 +164,7 @@ async function choose(f){
   $('aName').textContent=f.name+' · '+kb(f.size);
   const fmt=await SONGS.sniff(f); const w=$('aWarn'); w.classList.add('hidden');
   const notes=[];
-  if(fmt==='ppt') notes.push('예전 PowerPoint(.ppt) 형식이에요. 보관함에는 그대로 저장돼요. 나중에 주일 PPT에 자동으로 끼워 넣을 때는 .pptx가 필요해서, 가능하면 PowerPoint에서 열어 "다른 이름으로 저장 → PowerPoint 프레젠테이션(.pptx)"으로 바꿔서 넣어 주세요.');
+  if(fmt==='ppt') notes.push('예전 PowerPoint(.ppt) 형식이에요. 저장할 때 구글 드라이브에서 .pptx로 바꿔서 넣어요 (10~30초 더 걸려요).');
   if(/\.pptx?$/i.test(f.name) && !isWide(f.name)) notes.push('이름에 "Wide"가 없어요. 교회 PPT는 16:9라서 블로그 글에 와이드 PPT(_Wide.PPT)가 있으면 그걸 받는 게 좋아요.');
   if(notes.length){ w.innerHTML=notes.map(esc).join('<br><br>'); w.classList.remove('hidden'); }
   $('aTitle').focus();
@@ -178,8 +178,9 @@ $('aSave').onclick=async()=>{
     if(same && same.score>=0.97 && !confirm(`보관함에 "${same.title}"이(가) 이미 있어요. 그래도 하나 더 넣을까요?`)) return;
     $('aSave').disabled=true; $('aBar').classList.remove('hidden'); const bar=$('aBar').firstElementChild;
     setMsg($('addMsg'),'보관함에 올리는 중…');
-    await SONGS.add(pick,{title, kind:$('aKind').value, source:$('aSrc').value.trim()}, p=>bar.style.width=Math.round(p*100)+'%');
-    setMsg($('addMsg'),`"${title}"을(를) 보관함에 저장했어요. 다음부터는 보관함에서 바로 찾아요.`,'ok');
+    if(await SONGS.sniff(pick)==='ppt') setMsg($('addMsg'),'예전 .ppt라 .pptx로 바꾸는 중… (10~30초)');
+    const res=await SONGS.add(pick,{title, kind:$('aKind').value, source:$('aSrc').value.trim()}, p=>bar.style.width=Math.round(p*100)+'%');
+    setMsg($('addMsg'),`"${title}"을(를) 보관함에 저장했어요${res.converted?' (.pptx로 바꿔서)':''}. 다음부터는 보관함에서 바로 찾아요.`+(res.fmt==='ppt'?' · .pptx로 바꾸지 못해서 .ppt 그대로 저장했어요.':''), res.fmt==='ppt'?'warn':'ok');
     pick=null; $('addForm').classList.add('hidden'); $('aBar').classList.add('hidden'); $('aSrc').value='';
     await renderAll(true); if($('q').value.trim()) doFind();
   }catch(e){ onErr(e,$('addMsg')); }
@@ -197,6 +198,7 @@ function drawAll(){
   const f=SONGS.norm($('filter').value); const box=$('all'); box.innerHTML='';
   const rows=f?ALL.filter(s=>s.key.includes(f)):ALL;
   $('count').textContent=`${ALL.length}곡`+(f?` 중 ${rows.length}곡`:'');
+  const olds=ALL.filter(s=>s.fmt==='ppt').length; $('convAll').classList.toggle('hidden', !olds); $('convAll').textContent=`예전 PPT ${olds}개 모두 .pptx로 바꾸기`;
   if(!rows.length){ box.innerHTML=`<div class="empty">${ALL.length?'맞는 곡이 없어요.':'아직 비어 있어요. 위에서 곡을 찾아 넣으면 여기에 쌓여요.'}</div>`; return; }
   rows.forEach(s=>box.appendChild(songRow(s,{manage:true})));
 }
@@ -233,6 +235,17 @@ async function bulk(files){
     setMsg($('hMsg'), `${ok}장 넣었어요`+(fail?`, ${fail}장 실패 (다시 고르면 실패한 장만 이어서 넣어요)`:'')+(hStop?' · 멈췄어요. 다시 고르면 이어서 넣어요.':'')+(skipped.length?` · 번호 없는 파일 ${skipped.length}개 건너뜀`:''), fail?'warn':'ok');
   renderAll(true);
 }
+/* 보관함의 예전 .ppt를 모두 .pptx로 (바꾼 뒤 원래 .ppt는 휴지통으로, 30일 안에 되살릴 수 있어요) */
+$('convAll').onclick=async()=>{ if(needLogin()) return;
+  const olds=ALL.filter(s=>s.fmt==='ppt'); if(!olds.length) return;
+  if(!confirm(`예전 PPT ${olds.length}개를 .pptx로 바꿔 같은 제목으로 저장하고, 원래 .ppt는 드라이브 휴지통으로 옮길까요? (휴지통에서 30일 안에 되살릴 수 있어요)`)) return;
+  const b=$('convAll'); b.disabled=true; let ok=0, fail=0;
+  for(const s of olds){ b.textContent=`바꾸는 중… ${ok+fail+1}/${olds.length} (${s.title})`;
+    // 같은 제목의 .pptx가 이미 있으면(예전에 자동으로 바꾼 것) 바꾸지 않고 .ppt만 휴지통으로
+    const twin=ALL.find(x=>x.fmt!=='ppt' && x.key===s.key && x.kind===s.kind);
+    try{ if(twin) await SONGS.remove(s.id); else await SONGS.toPptx(s.id); ok++; }catch(e){ fail++; console.warn(s.title, e); if(e.code==='auth'){ alert(e.message); break; } } }
+  b.disabled=false; alert(`${ok}개를 .pptx로 바꿨어요`+(fail?`, ${fail}개는 바꾸지 못했어요`:'')+'.'); await renderAll(true);
+};
 $('filter').oninput=drawAll; $('reload').onclick=()=>{ if(needLogin()) return; renderAll(true); };
 
 const q0=new URLSearchParams(location.search).get('q'); if(q0) $('q').value=q0;
