@@ -847,7 +847,7 @@ function grayBarY(img, x0, x1, yFrom, yTo){   // '선교현황' 같은 회색 �
     if(n/(w/2)>0.8){ if(++run>=8) return yFrom+y-7; } else run=0; }
   return null;
 }
-async function ocrOuter(file, msg){
+async function ocrOuter(file, msg, opt={}){
   const raw = await loadImg(URL.createObjectURL(file));
   const NW = raw.width/raw.height>1.5 ? 2048 : 1366, NH=Math.round(raw.height*NW/raw.width);
   const img=document.createElement('canvas'); img.width=NW; img.height=NH;
@@ -858,39 +858,88 @@ async function ocrOuter(file, msg){
   const SC=2, x0=Math.round(W3*0.02), cw=Math.round(W3*0.96);
   const crop=makeCanvas(img, x0, top, cw, bot-top-4, SC);
   const w=await getWorker(msg);
-  msg('광고 칸을 읽는 중이에요… (10~20초)');
+  msg('광고 칸의 줄과 표를 찾는 중이에요…');
   await w.setParameters({ tessedit_pageseg_mode: '6' });
   const lines=(await w.recognize(crop, {}, {blocks:true})).data.lines;
   await w.setParameters({ tessedit_pageseg_mode: '3' });
-  // 단어를 높이로 묶어 한 줄씩
+  // 1) 무료 글자 인식(Tesseract)으로 줄·표 칸의 자리를 잡음
   let ws=lines.flatMap(l=>l.words).filter(x=>x.text && x.text.trim());
   const hs=ws.map(x=>x.bbox.y1-x.bbox.y0).sort((a,b)=>a-b), mh=hs[Math.floor(hs.length/2)]||30;
-  ws=ws.filter(x=>!(/^[|│¦\[\]!]$/.test(x.text.trim()) && (x.bbox.x1-x.bbox.x0)<mh*0.3));   // 표 세로줄·티끌
+  ws=ws.filter(x=>!(/^[|│¦\[\]!]$/.test(x.text.trim()) && (x.bbox.x1-x.bbox.x0)<mh*0.3));   // 표 세로줄
   ws.sort((a,b)=>(a.bbox.y0+a.bbox.y1)-(b.bbox.y0+b.bbox.y1));
   const groups=[];
   for(const x of ws){ const cy=(x.bbox.y0+x.bbox.y1)/2, g=groups[groups.length-1];
     if(g && Math.abs(cy-g.cy)<mh*0.6){ g.ws.push(x); g.cy=(g.cy*(g.ws.length-1)+cy)/g.ws.length; } else groups.push({cy, ws:[x]}); }
-  const fix=s=>s.replace(/[|│¦]/g,' ').replace(/\s+/g,' ').replace(/\s*([:,])\s*/g,'$1 ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s+$/,'').trim();
-  const out=[]; let sec=null, items=0;
+  const ents=[];   // {txt, y0,y1, x0,x1} 또는 {cells:[{txt,x0,x1}], y0,y1}
   for(const g of groups){
     const sw=g.ws.sort((a,b)=>a.bbox.x0-b.bbox.x0), cw2=sw.filter(x=>/[가-힣0-9A-Za-z\-–]/.test(x.text));   // 칸 나누기는 티끌(、_ …)을 빼고
-    if(!cw2.length) continue; const segs=[[cw2[0]]];
+    if(!cw2.length || !/[가-힣0-9]/.test(joinWords(sw))) continue;
+    const segs=[[cw2[0]]];
     for(let i=1;i<cw2.length;i++){ if(cw2[i].bbox.x0-cw2[i-1].bbox.x1 > mh*1.3) segs.push([cw2[i]]); else segs[segs.length-1].push(cw2[i]); }
-    const txt=joinWords(sw);
-    if(!/[가-힣0-9]/.test(txt)) continue;
-    if(segs.length>=3){ const cells=segs.map(s=>fix(joinWords(s)).replace(/^[^가-힣0-9A-Za-z(-]+|[^가-힣0-9A-Za-z)]+$/g,'')).filter(c=>(/[가-힣0-9]/.test(c) && !/^[1lI]$/.test(c)) || /^[-–]$/.test(c));
+    const y0=Math.min(...sw.map(x=>x.bbox.y0)), y1=Math.max(...sw.map(x=>x.bbox.y1));
+    if(segs.length>=3){
+      const b=segs.map(s=>[Math.min(...s.map(x=>x.bbox.x0)), Math.max(...s.map(x=>x.bbox.x1))]);
+      ents.push({y0, y1, cells:segs.map((s,k)=>({txt:joinWords(s), x0: k? Math.round((b[k-1][1]+b[k][0])/2) : Math.max(0,b[k][0]-mh*1.5), x1: k<b.length-1 ? Math.round((b[k][1]+b[k+1][0])/2) : Math.min(crop.width,b[k][1]+mh*1.5)}))});
+    } else ents.push({y0, y1, txt:joinWords(sw), txt0:joinWords(sw), x0:Math.min(...sw.map(x=>x.bbox.x0)), x1:Math.max(...sw.map(x=>x.bbox.x1))});
+  }
+  // 2) 글자 다시 읽기.
+  //    줄과 표 칸을 하나씩 잘라 "#번호#" 표시와 함께 세로로 쌓은 그림 한 장을 다시 읽고, 돌아온 글을 번호로 나눠 제자리에 넣음.
+  //    로그인돼 있으면 구글 드라이브 글자 인식(정확), 아니면(또는 실패하면) 무료 도구로 한 줄씩 다시 읽음
+  const reread=async reader=>{
+      // 줄 사이 자를 곳: 두 줄 가운데 사이에서 가장 하얀 가로줄 (글자 위아래가 잘리거나 옆 줄 조각이 섞이지 않게)
+      const cd=crop.getContext('2d').getImageData(0,0,crop.width,crop.height).data, dark=new Float32Array(crop.height);
+      for(let yy=0;yy<crop.height;yy++){ let n=0; for(let xx=0;xx<crop.width;xx+=2){ const i=(yy*crop.width+xx)*4; if(cd[i]+cd[i+1]+cd[i+2]<420) n++; } dark[yy]=n; }
+      const cut=(a,b)=>{ let best=Math.round((a+b)/2), bv=1e9; const mid=(a+b)/2; for(let yy=Math.ceil(a);yy<=Math.floor(b);yy++){ const v=dark[yy]+Math.abs(yy-mid)*0.02; if(v<bv){ bv=v; best=yy; } } return best; };
+      ents.forEach((e,k)=>{ const pv=ents[k-1], nx=ents[k+1], cy=(e.y0+e.y1)/2;
+        e.c0= pv ? cut((pv.y0+pv.y1)/2, cy) : Math.max(0, e.y0-Math.round(mh*0.5));
+        e.c1= nx ? cut(cy, (nx.y0+nx.y1)/2) : Math.min(crop.height, e.y1+Math.round(mh*0.5)); });
+      const strips=[]; ents.forEach(e=>{ if(e.cells) e.cells.forEach(c=>strips.push({e, c, x0:c.x0, x1:c.x1})); else strips.push({e, x0:Math.max(0,e.x0-mh), x1:Math.min(crop.width,e.x1+mh)}); });
+      // 한 줄에 [#번호#  잘라 낸 줄] — 번호와 글이 같은 줄에 있어야 어떤 글자 인식기든 순서가 섞이지 않아요
+      const gap=Math.round(mh*0.7), mk=Math.round(mh*0.9), mw=Math.round(mk*3.2);
+      const W=mw+Math.max(...strips.map(s=>s.x1-s.x0))+40, H=strips.reduce((n,s)=>n+Math.max(mk,s.e.c1-s.e.c0)+gap, 40);
+      const st=document.createElement('canvas'); st.width=W; st.height=H; const sx=st.getContext('2d'); sx.fillStyle='#fff'; sx.fillRect(0,0,W,H);
+      let y=20;
+      strips.forEach((s,k)=>{ const h=s.e.c1-s.e.c0, rh=Math.max(mk,h);
+        sx.fillStyle='#000'; sx.font=`bold ${mk}px Arial, sans-serif`; sx.textBaseline='middle'; sx.fillText(`#${k+1}#`, 20, y+rh/2);
+        sx.drawImage(crop, s.x0, s.e.c0, s.x1-s.x0, h, 20+mw, y+(rh-h)/2, s.x1-s.x0, h); y+=rh+gap; });
+      const blob=await new Promise(r=>st.toBlob(r,'image/jpeg',0.92));   // 드라이브 글자 인식은 2MB 이하 그림만 읽어요
+      const text=await reader(blob);
+      // 번호 표시 찾기: "#12#" (앞뒤 # 가운데 하나가 다른 글자로 읽혀도 됨). 글에는 #이 없으니 #이 붙은 숫자는 모두 번호예요
+      const src=String(text||'').replace(/\r/g,''), got=new Map();
+      const ms=[...src.matchAll(/(?:[#＃][ \t]*(\d{1,3})[ \t]*[#＃]?|[^\s\d]?(\d{1,3})[ \t]*[#＃])/g)];
+      ms.forEach((m,i)=>{ const no=+(m[1]||m[2]), end=i+1<ms.length?ms[i+1].index:src.length; const t=src.slice(m.index+m[0].length, end).replace(/\s+/g,' ').trim(); if(t && !got.has(no)) got.set(no, t); });
+      let n=0; strips.forEach((s,k)=>{ const t=got.get(k+1); if(!t) return; n++; if(s.c) s.c.txt=t; else s.e.txt=t; });
+      if(n<strips.length*0.6) throw new Error('읽은 글을 줄마다 나누지 못했어요');
+      return n;
+  };
+  const keep=ents.map(e=>e.cells?e.cells.map(c=>c.txt):e.txt);
+  const restore=()=>ents.forEach((e,k)=>{ if(e.cells) e.cells.forEach((c,m)=>c.txt=keep[k][m]); else e.txt=keep[k]; });
+  let used='tesseract';
+  if(opt.driveOcr){ try{ msg('구글 드라이브로 글자를 읽는 중이에요… (10초쯤)'); await reread(opt.driveOcr); used='drive'; }
+    catch(e){ console.warn('드라이브 글자 인식', e); restore(); opt.onDriveError && opt.onDriveError(e); } }
+  if(used!=='drive'){ try{ msg('한 줄씩 다시 읽는 중이에요…');
+      await reread(async b=>{ await w.setParameters({ tessedit_pageseg_mode: '6' }); try{ return (await w.recognize(b)).data.text; } finally { await w.setParameters({ tessedit_pageseg_mode: '3' }); } });
+      used='local'; }
+    catch(e){ console.warn('한 줄씩 다시 읽기', e); restore(); } }
+  // 3) 줄 종류 나누기
+  const fix=s=>s.replace(/[|│¦]/g,' ').replace(/\s+/g,' ').replace(/\s*([:,])\s*/g,'$1 ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s+$/,'').trim();
+  const out=[]; let sec=null, items=0;
+  for(const e of ents){
+    if(e.cells){ const cells=e.cells.map(c=>fix(c.txt).replace(/^[^가-힣0-9A-Za-z(-]+|[^가-힣0-9A-Za-z)]+$/g,'')).filter(c=>(/[가-힣0-9]/.test(c) && !/^[1lI]$/.test(c)) || /^[-–]$/.test(c));
       out.push('| '+cells.join(' | ')); continue; }
+    const txt=e.txt, t0=e.txt0||txt;   // 줄 종류(제목·아래 줄)는 처음 읽은 글의 모양으로, 글자는 다시 읽은 글로
     const head=txt.replace(/^([^가-힣0-9(]|[A-Za-z](?=\s))+\s*/,'').trim();
-    const hm=NEWS_HEAD_RE.exec(head.replace(/\s+/g,' '));
+    const strip=x=>x.replace(/^([^가-힣0-9(]|[A-Za-z](?=\s))+\s*/,'').trim().replace(/\s+/g,' ');
+    const hm=NEWS_HEAD_RE.exec(strip(txt)) || NEWS_HEAD_RE.exec(strip(t0));
     if(hm){ sec=hm[1].replace(/\s+/g,'').replace(/^여배$/,'예배').replace(/(\d+월)(행사계획)/,'$1 $2'); out.push('▣ '+sec); items=0; continue; }
-    if(/^[\-–—ㅡ~=]/.test(txt.trim())){ out.push('- '+fix(head)); continue; }
+    if(/^[\-–—ㅡ~=]/.test(t0.trim())){ out.push('- '+fix(head)); continue; }
     if(sec==='예배' && !items){ out.push(fix(head)); continue; }
     out.push('· '+fix(head)); items++;
   }
   // 자주 틀리는 글자 몇 가지
   const FIX=[[/여배/g,'예배'],[/예바실/g,'예배실'],[/시무실/g,'사무실'],[/찬잉/g,'찬양'],[/세미냐/g,'세미나'],[/(^|\| )(\d)\s+(?=[가-힣])/g,'$1$2']];
   for(let i=0;i<out.length;i++) for(const [re,to] of FIX) out[i]=out[i].replace(re,to);
-  return {text: out.join('\n'), lines: out, _box:[x0,top,cw,bot-top]};
+  return {text: out.join('\n'), lines: out, used, _box:[x0,top,cw,bot-top]};
 }
 window.ocrOuter = ocrOuter;
 

@@ -141,11 +141,30 @@ const SONGS = (()=>{
     await api('PATCH','files/'+encodeURIComponent(id),{appProperties:p}); cache=null; }
   async function remove(id){ await api('PATCH','files/'+encodeURIComponent(id),{trashed:true}); cache=null; }   // 휴지통으로 (30일 안에 되살릴 수 있음)
 
+  /* 그림의 글자 읽기 — 구글 드라이브에 그림을 구글 문서로 올리면 구글이 글자를 읽어 줘요(무료).
+     글만 받아 오고, 올린 문서는 바로 완전히 지워요 (휴지통에도 남지 않게). */
+  async function ocrImage(blob, lang='ko'){
+    if(!fresh()) throw Object.assign(new Error('로그인이 만료됐어요. 다시 로그인해 주세요.'), {code:'auth'});
+    const meta={name:'주보 글자 읽기 (임시, 곧 지워져요)', mimeType:'application/vnd.google-apps.document'};
+    const bd='gcw'+Math.random().toString(36).slice(2);
+    const body=new Blob([`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: ${blob.type||'image/jpeg'}\r\n\r\n`, blob, `\r\n--${bd}--`]);
+    const r=await fetch(UP+'?uploadType=multipart&ocrLanguage='+encodeURIComponent(lang)+'&fields=id', {method:'POST', headers:{Authorization:'Bearer '+token, 'Content-Type':'multipart/related; boundary='+bd}, body});
+    if(!r.ok){ let why=r.status; try{ why=(await r.json()).error.message; }catch(e){}
+      if(/has not been used|disabled|accessNotConfigured/i.test(String(why))) throw Object.assign(new Error('구글 드라이브 API가 꺼져 있어요. 구글 클라우드 → API 및 서비스 → 라이브러리에서 "Google Drive API"를 사용으로 켜 주세요.'),{code:'api_off'});
+      throw new Error('드라이브 글자 읽기에 올리지 못했어요: '+why); }
+    const id=(await r.json()).id;
+    try{
+      const t=await fetch(API+'files/'+encodeURIComponent(id)+'/export?mimeType=text/plain', {headers:{Authorization:'Bearer '+token}});
+      if(!t.ok) throw new Error('드라이브에서 읽은 글을 받지 못했어요 ('+t.status+')');
+      return (await t.text()).replace(/^\uFEFF/,'');
+    } finally { fetch(API+'files/'+encodeURIComponent(id), {method:'DELETE', headers:{Authorization:'Bearer '+token}}).catch(()=>{}); }
+  }
+
   /* 웹에서 찾기 주소 */
   const BLOG='cwy0675.tistory.com';
   const searchLinks=title=>{ const t=String(title||'').trim();
     return { blog:`https://${BLOG}/search/${encodeURIComponent(t)}`,
              google:`https://www.google.com/search?q=${encodeURIComponent(`site:${BLOG} ${t}`)}` }; };
 
-  return { hymnNo, findHymn, prepare, signIn, get signedIn(){ return fresh(); }, list, find, add, download, rename, remove, norm, similar, titleFromFile, sniff, searchLinks, BLOG };
+  return { ocrImage, hymnNo, findHymn, prepare, signIn, get signedIn(){ return fresh(); }, list, find, add, download, rename, remove, norm, similar, titleFromFile, sniff, searchLinks, BLOG };
 })();

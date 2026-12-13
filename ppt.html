@@ -166,8 +166,12 @@ dropper($('dOut'),$('fOut'),async f=>{
   const box=$('dOut'); box.querySelector('small').textContent='광고 칸을 읽는 중… (20초쯤 걸려요)'; $('outPic').src=URL.createObjectURL(f); $('outPic').classList.remove('hidden'); $('formCard').classList.remove('hidden');
   try{ const w=$('gen').contentWindow; for(let i=0;i<100 && !(w.ocrOuter); i++) await new Promise(r=>setTimeout(r,200));
     if(!w.ocrOuter) throw new Error('주보 읽기 도구를 불러오지 못했어요. 주소(https://…)로 열었는지 확인해 주세요.');
-    const R=await w.ocrOuter(f, t=>box.querySelector('small').textContent=t); $('vNews').value=R.text||'';
+    let dErr=null; const opt=SONGS.signedIn ? {driveOcr:b=>SONGS.ocrImage(b,'ko'), onDriveError:e=>dErr=e} : {};
+    const R=await w.ocrOuter(f, t=>box.querySelector('small').textContent=t, opt); $('vNews').value=R.text||'';
     box.classList.add('done'); box.querySelector('small').textContent=`${f.name} · 다 읽었어요 (아래 광고 칸을 꼭 확인해 주세요)`;
+    if(R.used==='drive') say($('m1'),'광고는 구글 드라이브 글자 인식으로 읽었어요. (올린 그림은 바로 지웠어요)','ok');
+    else if(dErr) say($('m1'),'구글 드라이브로 읽지 못해서 무료 도구로 읽었어요. 글자가 더 많이 틀릴 수 있어요: '+dErr.message,'warn');
+    else say($('m1'),'로그인하지 않아서 무료 도구로 읽었어요. 교회 구글 계정으로 로그인하고 바깥 면 사진을 다시 넣으면 훨씬 정확하게 읽어요.','warn');
   }catch(e){ box.querySelector('small').textContent='읽지 못했어요'; say($('m1'),e.message||String(e),'bad'); }
 });
 
