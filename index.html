@@ -488,7 +488,7 @@ function shortEditor(el){
       <div class="field" style="margin-top:10px"><label>유튜브 제목</label><input type="text" data-title maxlength="100"></div>
       <div class="field" style="margin-top:10px"><label>설명</label><textarea data-desc rows="3"></textarea></div>
       <div class="row" style="margin-top:10px"><div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option></select></div>
-        <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">3단계에서 로그인하면 고를 수 있어요</div></div></div>
+        <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">로그인하면 고를 수 있어요</div></div></div>
       <div class="actions" style="justify-content:flex-start"><button class="btn small" data-back>다른 후보 고르기</button><button class="btn small" data-off>쇼츠 안 만들기</button></div>
     <details class="box" open data-capbox><summary>자막 싱크 맞추기</summary>
       <p class="help" style="font-size:13.5px;color:var(--sub);margin:8px 0">자막이 통째로 빠르거나 느리면 <b>전체 옮기기</b>, 줄마다 다르면 <b>탭으로 맞추기</b>(재생하면서 다음 줄이 시작될 때마다 스페이스바)를 쓰세요. 글자도 고칠 수 있어요.</p>
@@ -633,7 +633,7 @@ function buildReviews(){
           <div class="field" style="margin-top:10px"><label>설명</label><textarea data-desc rows="4"></textarea></div>
           <div class="row" style="margin-top:10px">
             <div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option></select></div>
-            <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">4단계에서 로그인하면 고를 수 있어요</div></div>
+            <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">로그인하면 고를 수 있어요</div></div>
           </div>
         </div>
       </div>
@@ -684,15 +684,16 @@ $('to3').onclick=()=>{ const bad=allJobs().filter(j=>j.A==null||j.B==null||j.B-j
 function alertIn(el,t){ let m=el.querySelector('.msg.bad'); if(!m){ m=document.createElement('div'); m.className='msg bad'; el.appendChild(m); } m.textContent=t; el.scrollIntoView({behavior:'smooth', block:'center'}); }
 
 /* ---------- ④ 만들고 올리기 ---------- */
-let PLAYLISTS=null, CHANNEL=null;
+let PLAYLISTS=LS.get('pl_cache',null), CHANNEL=null;   // 재생목록 이름은 기억해 둬서 로그인이 풀려도 검수 화면에서 고를 수 있게
+async function loadPlaylists(){ const r=await YT.playlists().catch(()=>null); if(r){ PLAYLISTS=r; LS.set('pl_cache', r.map(p=>({id:p.id,title:p.title}))); } }
 function fillPlaylists(){ allJobs().forEach(j=>{ if(!j.plSel) return; const sel=j.plSel, keep=j.playlist;
-  if(!PLAYLISTS){ return; } sel.innerHTML='<option value="">(넣지 않음)</option>'+PLAYLISTS.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
+  if(!PLAYLISTS || !PLAYLISTS.length){ const h=j.el.querySelector('[data-plhelp]'); if(h){ h.innerHTML='처음 한 번 로그인하면 고를 수 있어요 (고른 재생목록은 기억해 둬요) <button type="button" class="btn" style="padding:2px 8px;font-size:12.5px">지금 로그인</button>'; h.querySelector('button').onclick=()=>doSignIn(); } return; } sel.innerHTML='<option value="">(넣지 않음)</option>'+PLAYLISTS.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
   sel.value=PLAYLISTS.some(p=>p.id===keep)?keep:''; j.playlist=sel.value; const h=j.el.querySelector('[data-plhelp]'); if(h) h.textContent=''; }); }
 function acctShow(){ const ok=YT.signedIn;
   $('acctName').textContent = ok ? (CHANNEL? `${CHANNEL.title} 채널로 로그인됐어요` : '로그인됐어요') : '유튜브 계정에 로그인해 주세요';
   $('acctHelp').textContent = ok ? '' : clientId() ? '교회 유튜브 채널을 관리하는 구글 계정으로 로그인하세요.' : '처음 한 번 설정이 필요해요: 오른쪽 위 ⚙ 설정 → "유튜브 연결 준비"를 따라 해 주세요. (그 전에는 영상 파일 받기만 돼요)';
   $('signIn').textContent = ok ? '다른 계정' : '구글 계정으로 로그인'; $('signIn').disabled=!clientId(); }
-async function doSignIn(){ try{ await YT.signIn(); CHANNEL=await YT.channel().catch(()=>null); PLAYLISTS=await YT.playlists().catch(()=>[]); fillPlaylists(); renderJobs(); }catch(e){ $('acctHelp').textContent=e.message; } acctShow(); }
+async function doSignIn(){ try{ await YT.signIn(); CHANNEL=await YT.channel().catch(()=>null); await loadPlaylists(); fillPlaylists(); renderJobs(); }catch(e){ $('acctHelp').textContent=e.message; } acctShow(); }
 $('signIn').onclick=doSignIn;
 function renderJobs(){ acctShow(); const box=$('jobs'); if(RUNNING) return; box.innerHTML='';
   allJobs().forEach(j=>{ const d=document.createElement('div'); d.className='job'; d.innerHTML=`<div class="hd"><b>${esc(j.label)}</b><span class="pill">${Math.floor((j.B-j.A)/60)}분 ${Math.round((j.B-j.A)%60)}초</span><span style="flex:1"></span><span class="help" style="color:var(--sub);font-size:14px">${esc(j.title)}</span></div>
@@ -761,7 +762,7 @@ $('openSet').onclick=()=>{ Object.entries(SMAP).forEach(([id,k])=>$(id).value=SE
 $('setClose').onclick=()=>{ Object.entries(SMAP).forEach(([id,k])=>SET[k]=$(id).value); LS.set('set',SET); $('dlgSet').close(); YT.prepare(clientId()).catch(()=>{}); acctShow(); };
 $('openAdv').onclick=()=>window.open('영상편집기.html','_blank');
 YT.prepare(clientId()).catch(()=>{});
-if(YT.signedIn) (async()=>{ CHANNEL=await YT.channel().catch(()=>null); PLAYLISTS=await YT.playlists().catch(()=>[]); fillPlaylists(); renderJobs(); acctShow(); })();   // 한 시간 안에 로그인한 적 있으면 바로 이어서
+if(YT.signedIn) (async()=>{ CHANNEL=await YT.channel().catch(()=>null); await loadPlaylists(); fillPlaylists(); renderJobs(); acctShow(); })();   // 한 시간 안에 로그인한 적 있으면 바로 이어서
 if(!window.VideoEncoder || !window.AudioEncoder){ document.querySelector('main').insertAdjacentHTML('afterbegin','<div class="card" style="border-color:var(--bad)"><b>이 브라우저에서는 영상을 만들 수 없어요.</b> 크롬(Chrome) 최신 버전으로 열어 주세요.</div>'); }
 if(location.protocol==='file:') document.querySelector('nav.steps').insertAdjacentHTML('beforebegin','<div class="card" style="border-color:var(--bad);max-width:1040px;margin:18px auto 0"><b>파일을 더블클릭해서 열면 동작하지 않아요.</b> 크롬 보안 때문이에요. 주소로 열어 주세요.<br>· 집에서 시험할 때: 터미널에서 이 폴더로 가서 <code>python3 -m http.server 8000</code> → 크롬에서 <code>http://localhost:8000</code><br>· 방송실에서는: GitHub Pages 주소(⚙ 설정 → "유튜브 연결 준비" ①)</div>');
 </script>
