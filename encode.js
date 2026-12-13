@@ -264,7 +264,7 @@ const Enc = (()=>{
         if(swTried) throw new Error('원본 영상 읽기가 멈췄어요. 멈추기 후 다시 해 보거나, 크롬을 다시 켜고 해 주세요.');
         swTried=true; try{ src.close(); }catch(e){} say(null,'원본 영상 읽기가 느려서 다른 방식으로 다시 읽는 중…');
         src=await frameSource(file, idx.V, Math.max(A, tUs/1e6-1), B, fps, true); } };   // 하드웨어 해독기가 멈추면 소프트웨어로 한 번 다시
-    const t0=performance.now();
+    const t0=performance.now(), hist=[];
     try{
       for(let n=0;n<N;n++){
         if(n%15===0){ stop(); if(verr) throw verr; }
@@ -276,8 +276,11 @@ const Enc = (()=>{
         const vf=new VideoFrame(cv,{timestamp:Math.round(t*1e6), duration:Math.round(1e6/fps)});
         enc.encode(vf,{keyFrame:n%Math.round(fps*2)===0}); vf.close();
         await drained(enc, 6);
-        if(n%30===0){ const el=(performance.now()-t0)/1000, rate=(n+1)/el, left=(N-n)/rate;
-          say(0.03+0.97*n/N, `영상 만드는 중 ${Math.floor(n*100/N)}% · 남은 시간 약 ${left>90?Math.ceil(left/60)+'분':Math.ceil(left)+'초'}`); }
+        if(n%30===0){   // 남은 시간: 첫 화면(제목)은 원본을 안 읽어서 아주 빨라요. 실제 설교 장면을 만든 최근 1분 속도로만 계산
+          const now=performance.now(); if(t>=lead){ hist.push([now,n]); while(hist.length>2 && now-hist[0][0]>60000) hist.shift(); }
+          const span=hist.length>1 ? (hist[hist.length-1][0]-hist[0][0])/1000 : 0;
+          const tail = span>=15 ? (()=>{ const left=(N-n)/((hist[hist.length-1][1]-hist[0][1])/span); return ` · 남은 시간 약 ${left>90?Math.ceil(left/60)+'분':Math.ceil(left)+'초'}`; })() : ' · 남은 시간 계산 중';
+          say(0.03+0.97*n/N, `영상 만드는 중 ${Math.floor(n*100/N)}%${tail}`); }
       }
       await enc.flush();
     } finally { src.close(); try{ enc.close(); }catch(e){} }
