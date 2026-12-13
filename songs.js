@@ -3,8 +3,8 @@
    같은 교회 계정으로 로그인하면 어느 컴퓨터에서든 같은 보관함이 보여요. */
 const SONGS = (()=>{
   const SCOPE='https://www.googleapis.com/auth/drive.file';
-  const SCOPES='https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/drive.file';   // 영상 도우미·곡 보관함이 같은 로그인을 같이 씀
-  const TK='gcw_gtok';
+  const SCOPES='https://www.googleapis.com/auth/drive.file';   // 구글은 유튜브 권한과 드라이브 권한을 한 번에 받지 못하게 해서 따로 로그인해요
+  const TK='gcw_tok_drive';
   function saveTok(t, sec, scope){ try{ localStorage.setItem(TK, JSON.stringify({t, until:Date.now()+((+sec||3600)-300)*1000, scope:scope||''})); }catch(e){} }
   function loadTok(){ try{ const o=JSON.parse(localStorage.getItem(TK)||'null'); if(o && o.t && o.until>Date.now() && String(o.scope).includes('auth/drive.file')) return o; }catch(e){} return null; }
   const API='https://www.googleapis.com/drive/v3/';
@@ -19,7 +19,7 @@ const SONGS = (()=>{
   }
   async function prepare(clientId){
     if(!clientId) return false; await loadGis();
-    client=google.accounts.oauth2.initTokenClient({client_id:clientId, scope:SCOPES,
+    client=google.accounts.oauth2.initTokenClient({client_id:clientId, scope:SCOPES, include_granted_scopes:false,
       callback:r=>{ const p=pending; pending=null; if(!p) return; if(r.error) p.rej(new Error(r.error_description||r.error)); else { token=r.access_token; saveTok(token, r.expires_in, r.scope); until=Date.now()+((+r.expires_in||3600)-300)*1000; p.res(token); } },
       error_callback:e=>{ const p=pending; pending=null; if(p) p.rej(new Error(e && e.type==='popup_closed' ? '로그인 창이 닫혔어요.' : '로그인하지 못했어요. 팝업 차단을 꺼 주세요.')); } });
     return true;

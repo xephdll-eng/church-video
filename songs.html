@@ -236,7 +236,7 @@ async function bulk(files){
 $('filter').oninput=drawAll; $('reload').onclick=()=>{ if(needLogin()) return; renderAll(true); };
 
 const q0=new URLSearchParams(location.search).get('q'); if(q0) $('q').value=q0;
-if(SONGS.signedIn){ acctUi(); renderAll(); if(q0) doFind(); }   // 영상 도우미에서 로그인한 지 한 시간 안이면 그대로 씀
+if(SONGS.signedIn){ acctUi(); renderAll(); if(q0) doFind(); }   // 한 시간 안에 로그인한 적 있으면 그대로 씀
 </script>
 </body>
 </html>
