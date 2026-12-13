@@ -711,13 +711,22 @@ $('go').onclick=async()=>{
   renderJobs(); RUNNING=true; BUSY=true; RUN.stop=false; go(3); $('go').disabled=true; $('stopAll').classList.remove('hidden');
   try{ wake=await navigator.wakeLock?.request('screen'); }catch(e){}
   try{ if(thumbs){ for(const j of allJobs()){ if(!j.thumb) continue; try{ dl(await GEN.win.canvasToJpeg(gq(j.thumb)), GEN.win.fileNameFor(j.thumbName)); }catch(e){} await wait(400); } }
-    for(const j of allJobs()){ if(RUN.stop) break; if(up||save) await runJob(j, up, save); else jst(j,'make','','영상 만들기 (안 함 · 썸네일만 받았어요)'); } }
+    let upQ=Promise.resolve();   // 인코딩은 차례로, 올리기는 다음 영상 인코딩과 동시에 (올리기끼리는 차례로)
+    for(const j of allJobs()){ if(RUN.stop) break;
+      if(!(up||save)){ jst(j,'make','','영상 만들기 (안 함 · 썸네일만 받았어요)'); continue; }
+      const made=await makeJob(j, up, save); if(!made || !up) continue;
+      jst(j,'up','', '유튜브에 올리기 (앞 영상 올리기가 끝나면 바로 시작해요)');
+      upQ=upQ.then(()=> RUN.stop ? jobFail(j,new Error('stop')) : uploadJob(j, made)); }
+    await upQ; }
   finally{ RUNNING=false; BUSY=false; $('go').disabled=false; $('stopAll').classList.add('hidden'); try{ wake&&wake.release(); }catch(e){} go(3); }
 };
 $('stopAll').onclick=()=>{ RUN.stop=true; };
 window.addEventListener('beforeunload',e=>{ if(RUNNING||BUSY){ e.preventDefault(); e.returnValue=''; } });
-async function runJob(j, up, save){
-  const msg=j.box.querySelector('[data-msg]'), bar=k=>j.box.querySelector(`[data-bar="${k}"]`);
+function jobFail(j,e){ console.warn(e); const msg=j.box.querySelector('[data-msg]');
+  ['make','up','fin'].forEach(k=>{ if(j.box.querySelector(`[data-st="${k}"]`).classList.contains('run')) jst(j,k,'bad'); });
+  msg.className='msg bad'; msg.textContent = e.message==='stop' ? '멈췄어요. "영상 만들고 올리기"를 다시 누르면 처음부터 다시 해요.' : '문제가 생겼어요: '+(e.message||e); }
+async function makeJob(j, up, save){
+  const bar=k=>j.box.querySelector(`[data-bar="${k}"]`);
   try{
     jst(j,'make','run');
     const intro=j.intro ? await createImageBitmap(gq(j.intro)) : null;
@@ -727,8 +736,14 @@ async function runJob(j, up, save){
     bar('make').parentElement.classList.add('ok'); jst(j,'make','ok',`영상 만들기 끝 (${(r.blob.size/1048576).toFixed(0)}MB · 초당 ${Math.round(r.fps*100)/100}프레임)`);
     const fname= j.kind==='short' ? ((GEN.win.introInfo('intro3')||{}).out||'설교')+'_쇼츠' : (GEN.win.introInfo(j.kind==='sermon'?'intro3':'intro'+part())||{}).out || j.kind;
     if(save) dl(r.blob, fname+'.mp4');
-    if(!up){ jst(j,'up','',save?'유튜브에 올리기 (안 함 · 파일은 다운로드 폴더에 받았어요)':'유튜브에 올리기 (안 함)'); jst(j,'fin',''); return; }
-    jst(j,'up','run'); let state=null, res=null;
+    if(!up){ jst(j,'up','',save?'유튜브에 올리기 (안 함 · 파일은 다운로드 폴더에 받았어요)':'유튜브에 올리기 (안 함)'); jst(j,'fin',''); }
+    return r;
+  }catch(e){ jobFail(j,e); return null; }
+}
+async function uploadJob(j, r){
+  const msg=j.box.querySelector('[data-msg]'), bar=k=>j.box.querySelector(`[data-bar="${k}"]`);
+  try{
+    jst(j,'up','run','유튜브에 올리는 중'); let state=null, res=null;
     const meta={title:(j.title||'').replace(/[<>]/g,'').slice(0,100), description:(j.desc||'').replace(/[<>]/g,''), privacy:j.privacy};
     while(!res){
       try{ res=await YT.upload(r.blob, meta, p=>{ bar('up').style.width=(p*100).toFixed(1)+'%'; j.box.querySelector('[data-st="up"]').lastChild.textContent=`유튜브에 올리는 중 ${Math.floor(p*100)}%`; }, RUN, state); }
@@ -750,10 +765,7 @@ async function runJob(j, up, save){
     if(rt) rt.onclick=async()=>{ rt.disabled=true; rt.textContent='넣는 중…';
       try{ if(!YT.signedIn) await doSignIn(); await YT.setThumbnail(res.id, await GEN.win.canvasToJpeg(gq(j.thumb))); rt.textContent='썸네일 넣었어요 ✓'; jst(j,'fin','ok',notes.map(n=>n.startsWith('썸네일 ✗')?'썸네일 ✓':n).join(' · ')); }
       catch(e){ rt.disabled=false; rt.textContent='썸네일 다시 넣기'; jst(j,'fin','bad', e.status===403 ? '썸네일 ✗ (채널 인증이 필요해요: 유튜브 스튜디오 → 설정 → 채널 → 기능 사용 자격)' : '썸네일 ✗ ('+e.message+')'); } };
-  }catch(e){ console.warn(e);
-    ['make','up','fin'].forEach(k=>{ if(j.box.querySelector(`[data-st="${k}"]`).classList.contains('run')) jst(j,k,'bad'); });
-    msg.className='msg bad'; msg.textContent = e.message==='stop' ? '멈췄어요. "영상 만들고 올리기"를 다시 누르면 처음부터 다시 해요.' : '문제가 생겼어요: '+(e.message||e);
-  }
+  }catch(e){ jobFail(j,e); }
 }
 
 /* ---------- 설정 ---------- */
