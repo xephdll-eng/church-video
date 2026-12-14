@@ -129,7 +129,7 @@
       <p class="lead">① 몇 부인지와 만들 영상을 고르고 ② 주보와 녹화 영상을 넣으면 바로 시작해요. (넣은 뒤에 ①을 바꿔도 그 설정으로 다시 찾아요) 주보로 썸네일과 영상 첫 화면을 만들고, 영상에서 설교("…말씀 증거해 주시겠습니다" ~ "…기도합니다. 아멘")와 성가대 찬양 구간을 찾아요. 모두 이 컴퓨터 안에서만 돌아가요.</p>
       <div class="row" style="margin:4px 0 18px">
         <div class="field"><label>① 몇 부 예배 녹화인가요?</label>
-          <div class="choices"><label class="choice"><input type="radio" name="part" value="1"> 1부</label><label class="choice"><input type="radio" name="part" value="2" checked> 2부</label></div></div>
+          <div class="choices"><label class="choice"><input type="radio" name="part" value="1"> 1부</label><label class="choice"><input type="radio" name="part" value="2" checked> 2부</label><label class="choice"><input type="radio" name="part" value="3"> 오후 찬양예배</label></div></div>
         <div class="field"><label>무엇을 만들까요?</label>
           <div class="choices"><label class="choice"><input type="checkbox" id="mkSermon" checked> 설교 영상</label><label class="choice"><input type="checkbox" id="mkChoir" checked> 성가대 찬양 영상</label></div><p class="help" id="mkHint" style="font-size:13.5px;color:var(--sub);margin:6px 0 0"></p></div>
       </div>
@@ -290,13 +290,13 @@ function pullFromGen(){
   refreshThumbs(); }
 let thT=0;
 function refreshThumbs(){ clearTimeout(thT); thT=setTimeout(()=>{ if(!GEN.ready) return;
-  [['tMain','cvMain'],['tChoir1','cvChoir1'],['tChoir2','cvChoir2']].forEach(([img,cv])=>{ try{ $(img).src=gq(cv).toDataURL('image/jpeg',0.75); }catch(e){} }); }, 250); }
+  [['tMain',isPraise()?'cvPraise':'cvMain'],['tChoir1','cvChoir1'],['tChoir2','cvChoir2']].forEach(([img,cv])=>{ try{ $(img).src=gq(cv).toDataURL('image/jpeg',0.75); }catch(e){} }); }, 250); }
 FIELDS.forEach(([mine,gid])=>{ const ev=$(mine).tagName==='SELECT'?'change':'input'; $(mine).addEventListener(ev,()=>{ if(!GEN.ready) return; genSet(gid,$(mine).value); refreshThumbs(); updateJobsText(); }); });
 async function genWait(){
   const f=$('gen');
   for(let i=0;i<600;i++){ try{ const w=f.contentWindow, d=f.contentDocument; if(w && d && w.readBulletin && d.getElementById('ytMain') && d.getElementById('ytMain').textContent){ GEN.win=w; GEN.doc=d; break; } }catch(e){} await new Promise(r=>setTimeout(r,100)); }
   if(!GEN.win){ GEN.failed=true; $('genState').textContent = location.protocol==='file:' ? '' : '썸네일 도구를 불러오지 못했어요. 새로고침해 주세요.'; return; }
-  try{ GEN.win.setCur('main'); }catch(e){}
+  try{ GEN.win.setCur(isPraise()?'praise':'main'); }catch(e){}
   await new Promise(r=>setTimeout(r,1600));           // 글꼴이 다 들어간 뒤 다시 그려짐
   GEN.ready=true; pullFromGen(); $('genState').textContent='';
 }
@@ -334,12 +334,14 @@ const HEARD={};   // 파일별로 Whisper가 들은 문장 (시각 → 문장)
 window.onHeard=(s,segs)=>{ const m=HEARD[s.id]||(HEARD[s.id]=new Map()); segs.forEach(g=>m.set(g.s,g)); };
 let RECS=[], BFILE=null, R={};      // RECS: 넣은 녹화 파일들 [{s, url, role:'both'|'sermon'|'choir', auto}]
 const part=()=>+document.querySelector('input[name=part]:checked').value;
-const MK_DEF={1:{s:false,c:true}, 2:{s:true,c:true}};
+const MK_DEF={1:{s:false,c:true}, 2:{s:true,c:true}, 3:{s:true,c:false}};
+const isPraise=()=>part()===3;   // 오후 찬양예배: 설교 영상만, 썸네일은 찬양예배 것
 // 설교는 매번 기본값(1부=끔, 2부=켬)에서 시작: 2부 녹화가 안 좋아 1부 설교를 쓰는 날은 '이번만' 켬. 성가대 체크만 기억
-function applyMk(){ const m=LS.get('mk_'+part(), MK_DEF[part()]); $('mkSermon').checked=MK_DEF[part()].s; $('mkChoir').checked=m.c!==false; mkHint(); }
+function applyMk(){ const m=LS.get('mk_'+part(), MK_DEF[part()]); $('mkSermon').checked=MK_DEF[part()].s; $('mkChoir').checked=isPraise()?false:m.c!==false; $('mkChoir').disabled=isPraise(); $('mkChoir').parentElement.style.opacity=isPraise()?.45:1; mkHint();
+  try{ if(GEN.win){ GEN.win.setCur(isPraise()?'praise':'main'); if(GEN.ready) pullFromGen(); } }catch(e){} }
 function saveMk(){ LS.set('mk_'+part(), {c:$('mkChoir').checked}); mkHint(); }
 function mkHint(){ const el=$('mkHint'); if(!el) return; const p=part(), s=$('mkSermon').checked;
-  el.textContent = p===1 ? (s ? '이번에는 1부 녹화로 설교 영상도 만들어요 (이번만 적용).' : '2부 녹화가 안 좋은 날은 "설교 영상"을 켜면 1부 설교로 만들어요 (이번만 적용).')
+  el.textContent = p===3 ? '찬양예배는 설교 영상만 만들어요. 성경봉독이 끝나고 설교가 시작되는 곳부터 "기도하겠습니다"까지 잘라요.' : p===1 ? (s ? '이번에는 1부 녹화로 설교 영상도 만들어요 (이번만 적용).' : '2부 녹화가 안 좋은 날은 "설교 영상"을 켜면 1부 설교로 만들어요 (이번만 적용).')
                          : (s ? '' : '이번에는 설교 영상을 만들지 않아요 (이번만 적용).'); }
 function reAnalyse(){ if(typeof RECS==='undefined' || !RECS.length || !BFILE) return; if(BUSY){ RESTART=true; asrStop=true; } else analyse(); }   // 파일을 넣은 뒤 설정을 바꾸면 그 설정으로 다시 찾음(들은 부분은 기억)
 document.querySelectorAll('input[name=part]').forEach(r=>r.addEventListener('change',()=>{ LS.set('part',part()); applyMk(); reAnalyse(); }));
@@ -402,11 +404,12 @@ async function analyse(){
     const needS = wantS || (wantC && CR.role==='both');        // 한 파일이면 성가대도 설교 시작을 기준으로 찾음
     if(needS){ const s=SR.s;
       const hint=parseFloat($('hintMin').value); const from=SR.role==='both' && isFinite(hint)&&hint>0 ? Math.max(0,hint*60-120) : 0;
-      const verse=(GEN.win.introInfo('intro3')||{}).verse || $('fVerse').value;
+      if(isPraise()){ try{ GEN.win.setCur('praise'); pullFromGen(); }catch(e){} }
+      const verse=isPraise() ? $('fVerse').value : ((GEN.win.introInfo('intro3')||{}).verse || $('fVerse').value);
       stage('stStart','run'); let phase='start';
       const say=t=>{ m.textContent=t; const mm=t.match(/(\d\d:\d\d:\d\d) \/ (\d\d:\d\d:\d\d)/); if(mm){ const sec=x=>x.split(':').reduce((a,b)=>a*60+ +b,0); const k=sec(mm[1])/Math.max(1,sec(mm[2]));
           if(/끝점/.test(t)){ if(phase==='start'){ phase='end'; stage('stStart','ok'); stage('stEnd','run'); } bar.style.width=(55+40*k)+'%'; } else bar.style.width=(15+40*k)+'%'; } };
-      const r=await findSermon({src:s.id, in:from, out:s.dur}, {verse, title:$('fTitle').value, model:SET.asr, from, startOnly:!wantS}, say);
+      const r=await (isPraise()?findPraise:findSermon)({src:s.id, in:from, out:s.dur}, {verse, title:$('fTitle').value, model:SET.asr, from, startOnly:!wantS}, say);
       R.start=r.start; R.end=r.end;
       if(!R.start && SR.role==='sermon') R.start={t:0, seg:{t:''}, guess:true};          // 설교만 따로 녹화한 파일: 못 찾으면 녹화 시작부터
       stage('stStart', R.start?'ok':'bad', R.start?`설교 시작 ${fmt(R.start.t,false)}${R.start.guess?' (녹화 시작부터 · 확인해 주세요)':''}`:'설교 시작을 못 찾았어요 (검수 화면에서 직접 정해요)');
@@ -613,20 +616,20 @@ function shortEditor(el){
 let JOBS=[];
 function fillTpl(t, kind){ const P=GEN.win, pre=$('fPreacher').selectedOptions[0];
   const d=$('fDate').value.split('-'); const date=d.length===3?`${+d[0]}년 ${+d[1]}월 ${+d[2]}일`:'';
-  const n=part(); const map={'{제목}':$('fTitle').value.trim(), '{본문}':((P.introInfo('intro3')||{}).verse||$('fVerse').value), '{설교자}':pre&&pre.value&&pre.value!=='__none'?pre.textContent:'', '{날짜}':date,
-    '{곡명}':$('fSong'+n).value.trim(), '{성가대}':$('fChoir'+n).value.trim().replace(/성가대$/,'')};
+  const n=part(); const map={'{제목}':$('fTitle').value.trim(), '{본문}':(isPraise()?$('fVerse').value:((P.introInfo('intro3')||{}).verse||$('fVerse').value)), '{설교자}':pre&&pre.value&&pre.value!=='__none'?pre.textContent:'', '{날짜}':date,
+    '{곡명}':(($('fSong'+n)||{}).value||'').trim(), '{성가대}':(($('fChoir'+n)||{}).value||'').trim().replace(/성가대$/,'')};
   return t.replace(/\{[^}]+\}/g, k=>map[k]??k); }
 function buildReviews(){
   if(!RECS.length) return; const n=part(); const SR=sermonRec(), CR=choirRec(); const old=Object.fromEntries(JOBS.map(j=>[j.kind,j]));
   JOBS=[];
-  if($('mkSermon').checked && SR) JOBS.push(Object.assign({kind:'sermon', rec:SR, label:'설교 영상', intro:'cvPpt3', thumb:'cvMain', thumbName:'main',
+  if($('mkSermon').checked && SR) JOBS.push(Object.assign({kind:'sermon', svc:isPraise()?'praise':'', rec:SR, label:isPraise()?'찬양예배 설교 영상':'설교 영상', intro:isPraise()?null:'cvPpt3', thumb:isPraise()?'cvPraise':'cvMain', thumbName:isPraise()?'praise':'main',
       A:R.start?R.start.t:null, B:R.end?R.end.t:null, saidA:R.start&&(R.start.guess?'(못 찾아서 녹화 시작부터 — 들어 보고 맞춰 주세요)':R.start.seg&&R.start.seg.t), saidB:R.end&&(R.end.ctx||R.end.seg&&R.end.seg.t),
-      title:gq('ytMain').textContent, desc:fillTpl(SET.descS,'sermon')}, old.sermon?{playlist:old.sermon.playlist, privacy:old.sermon.privacy, ...(old.sermon.touched&&old.sermon.rec===SR?{A:old.sermon.A,B:old.sermon.B,saidA:old.sermon.saidA,saidB:old.sermon.saidB,touched:true}:{}), ...(old.sermon.titleEdited?{title:old.sermon.title,titleEdited:true}:{}), ...(old.sermon.descEdited?{desc:old.sermon.desc,descEdited:true}:{})}:{}));
+      title:gq(isPraise()?'ytPraise':'ytMain').textContent, desc:fillTpl(SET.descS,'sermon')}, old.sermon&&old.sermon.svc===(isPraise()?'praise':'')?{playlist:old.sermon.playlist, privacy:old.sermon.privacy, ...(old.sermon.touched&&old.sermon.rec===SR?{A:old.sermon.A,B:old.sermon.B,saidA:old.sermon.saidA,saidB:old.sermon.saidB,touched:true}:{}), ...(old.sermon.titleEdited?{title:old.sermon.title,titleEdited:true}:{}), ...(old.sermon.descEdited?{desc:old.sermon.desc,descEdited:true}:{})}:{}));
   if($('mkChoir').checked && CR) JOBS.push(Object.assign({kind:'choir', rec:CR, label:`${n}부 성가대 찬양 영상`, intro:'cvPpt'+n, thumb:'cvChoir'+n, thumbName:'choir'+n,
       A:R.choir?R.choir.start:null, B:R.choir?R.choir.end:null, saidA:R.choir&&R.choir.guess?'(파일 전체로 잡았어요 — 반주 시작에 맞춰 주세요)':'반주가 시작되는 곳', saidB:R.choir&&R.choir.guess?'(파일 끝 — 합창 끝에 맞춰 주세요)':'합창이 끝난 곳',
       title:gq('ytChoir'+n).textContent, desc:fillTpl(SET.descC,'choir')}, old.choir?{playlist:old.choir.playlist, privacy:old.choir.privacy, ...(old.choir.touched&&old.choir.rec===CR?{A:old.choir.A,B:old.choir.B,saidA:old.choir.saidA,saidB:old.choir.saidB,touched:true}:{}), ...(old.choir.titleEdited?{title:old.choir.title,titleEdited:true}:{}), ...(old.choir.descEdited?{desc:old.choir.desc,descEdited:true}:{})}:{}));
   JOBS.sort((x,y)=>(x.kind==='choir'?0:1)-(y.kind==='choir'?0:1));   // 성가대(짧음·예배 순서상 먼저) → 설교
-  JOBS.forEach(j=>{ if(j.playlist==null) j.playlist=LS.get('pl_'+j.kind,''); j.privacy=j.privacy||SET.privacy; });
+  JOBS.forEach(j=>{ if(j.playlist==null) j.playlist=LS.get('pl_'+(j.svc||j.kind),''); j.privacy=j.privacy||SET.privacy; });
   const box=$('reviews'); box.innerHTML='';
   JOBS.forEach((j,i)=>{
     const el=document.createElement('div'); el.className='card'; el.innerHTML=`
@@ -677,18 +680,18 @@ function buildReviews(){
     ti.value=j.title; de.value=j.desc; pr.value=j.privacy;
     ti.oninput=()=>{ j.title=ti.value; j.titleEdited=true; }; de.oninput=()=>{ j.desc=de.value; j.descEdited=true; };
     j.ti=ti; j.de=de; pr.onchange=()=>{ j.privacy=pr.value; };
-    pl.onchange=()=>{ j.playlist=pl.value; LS.set('pl_'+j.kind, pl.value); };
+    pl.onchange=()=>{ j.playlist=pl.value; LS.set('pl_'+(j.svc||j.kind), pl.value); };
     j.plSel=pl; fillPlaylists();
-    try{ el.querySelector('[data-intro]').src=gq(j.intro).toDataURL('image/jpeg',0.7); el.querySelector('[data-thumb]').src=gq(j.thumb).toDataURL('image/jpeg',0.7); }catch(e){}
+    try{ el.querySelector('[data-thumb]').src=gq(j.thumb).toDataURL('image/jpeg',0.7); }catch(e){} try{ const ii=el.querySelector('[data-intro]'); if(j.intro) ii.src=gq(j.intro).toDataURL('image/jpeg',0.7); else ii.closest('figure').style.display='none'; }catch(e){}
   });
   renderShortsCard(true);
   if(!JOBS.length) box.insertAdjacentHTML('afterbegin','<div class="card"><h2>만들 영상을 골라 주세요</h2><p class="lead">2단계에서 "설교 영상"이나 "성가대 찬양 영상"을 켜 주세요.</p></div>');
 }
 function updateJobsText(){ clearTimeout(updateJobsText.t); updateJobsText.t=setTimeout(()=>{ const n=part();
   JOBS.forEach(j=>{ if(!j.el) return;
-    if(!j.titleEdited){ j.title=gq(j.kind==='sermon'?'ytMain':'ytChoir'+n).textContent; j.ti.value=j.title; }
+    if(!j.titleEdited){ j.title=gq(j.kind==='sermon'?(j.svc==='praise'?'ytPraise':'ytMain'):'ytChoir'+n).textContent; j.ti.value=j.title; }
     if(!j.descEdited){ j.desc=fillTpl(j.kind==='sermon'?SET.descS:SET.descC); j.de.value=j.desc; }
-    try{ j.el.querySelector('[data-intro]').src=gq(j.intro).toDataURL('image/jpeg',0.7); j.el.querySelector('[data-thumb]').src=gq(j.thumb).toDataURL('image/jpeg',0.7); }catch(e){} }); }, 300); }
+    try{ j.el.querySelector('[data-thumb]').src=gq(j.thumb).toDataURL('image/jpeg',0.7); }catch(e){} try{ const ii=j.el.querySelector('[data-intro]'); if(j.intro) ii.src=gq(j.intro).toDataURL('image/jpeg',0.7); else ii.closest('figure').style.display='none'; }catch(e){} }); }, 300); }
 $('to3').onclick=()=>{ const bad=allJobs().filter(j=>j.A==null||j.B==null||j.B-j.A<5);
   if(!JOBS.length) return; if(bad.length){ alertIn(bad[0].el, '시작과 끝을 먼저 정해 주세요.'); return; } if(!$('fTitle').value.trim() && JOBS.some(j=>j.kind==='sermon')){ alertIn($('bForm'),'설교 제목을 넣어 주세요.'); return; } maxStep=Math.max(maxStep,3); go(3); renderJobs(); };
 function alertIn(el,t){ let m=el.querySelector('.msg.bad'); if(!m){ m=document.createElement('div'); m.className='msg bad'; el.appendChild(m); } m.textContent=t; el.scrollIntoView({behavior:'smooth', block:'center'}); }
@@ -744,7 +747,7 @@ async function makeJob(j, up, save){
     const r=await Enc.make({file:j.rec.s.file, A:j.A, B:j.B, intro, introSec:j.short?0:+SET.intro, xfade:+SET.xf, endFade:j.short?0.6:+SET.end, short:j.short?shortOpts(j):null, bitrate:+SET.qual, fps:SET.fps, signal:RUN,
       onProgress:(p,t)=>{ if(p!=null) bar('make').style.width=(p*100).toFixed(1)+'%'; j.box.querySelector('[data-st="make"]').lastChild.textContent=t; }});
     bar('make').parentElement.classList.add('ok'); jst(j,'make','ok',`영상 만들기 끝 (${(r.blob.size/1048576).toFixed(0)}MB · 초당 ${Math.round(r.fps*100)/100}프레임)`);
-    const fname= j.kind==='short' ? ((GEN.win.introInfo('intro3')||{}).out||'설교')+'_쇼츠' : (GEN.win.introInfo(j.kind==='sermon'?'intro3':'intro'+part())||{}).out || j.kind;
+    const fname= j.svc==='praise' ? GEN.win.fileNameFor('praise').replace(/_썸네일\.jpg$/,'_설교') : j.kind==='short' ? ((GEN.win.introInfo('intro3')||{}).out||'설교')+'_쇼츠' : (GEN.win.introInfo(j.kind==='sermon'?'intro3':'intro'+part())||{}).out || j.kind;
     if(save) dl(r.blob, fname+'.mp4');
     if(!up){ jst(j,'up','',save?'유튜브에 올리기 (안 함 · 파일은 다운로드 폴더에 받았어요)':'유튜브에 올리기 (안 함)'); jst(j,'fin',''); }
     return r;

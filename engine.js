@@ -287,6 +287,48 @@ async function findSermon(c, opts, say){
   return {start, end, all};
 }
 
+/* 오후 찬양예배: 시작 = 성경봉독이 끝나고 설교가 시작되는 곳, 끝 = 설교 끝의 "기도하겠습니다"
+   (주일 낮예배처럼 "말씀 증거해 주시겠습니다" 소개가 없어서 따로 찾아요) */
+const RE_READ=/봉독|읽겠습니다|읽어(드리|보)겠|함께읽|말씀을읽|성경말씀|본문말씀|말씀입니다/;
+const RE_OPEN=/할렐루야|사랑하는(성도|여러분)|여러분|오늘(말씀|본문|함께|우리가)|제목|말씀을?나누|은혜를?나누|본문(을|은|에)/;
+const RE_PRAYNOW=/기도하겠습니다|기도드리겠습니다|기도합시다|기도하십시다|기도하시겠습니다|기도하도록하겠습니다|기도로마치|함께기도/;
+async function findPraise(c, opts, say){
+  const s=srcOf(c.src); if(!s) throw new Error('nosrc');
+  const model=opts.model||'small', pipe=await asrLoad(model, say);
+  const vk=verseKeys(opts.verse), titleN=nrm(opts.title||'');
+  const titleParts = titleN.length>=6 ? [0,Math.floor(titleN.length/2)-3, titleN.length-6].map(i=>titleN.substr(Math.max(0,i),6)) : (titleN?[titleN]:[]);
+  const from=Math.max(0, opts.from ?? c.in), to=Math.min(s.dur, c.out);
+  const all=[]; let read=null, start=null, end=null; const cands=[];
+  const listen=async(pt)=>{ if(asrStop) throw new Error('stop'); const segs=await transcribeAt(s, model, pipe, pt); all.push(...segs); return segs; };
+  // 시작: ① 성구 읽기(책 이름·장·절, '봉독') → 읽기 끝의 '아멘' 다음 말  ② 읽기 뒤 1.5초 넘는 정적이 끝나는 곳  ③ 읽기 뒤 설교 첫마디 같은 말(할렐루야·여러분·제목…)
+  outer: for(let pt=Math.floor(from/PIECE)*PIECE; pt<to; pt+=PIECE){
+    say(`설교 시작점 찾는 중 ${fmt(pt,false)} / ${fmt(to,false)}`);
+    for(const g of await listen(pt)){ const n=nrm(g.t);
+      if(!read){ if(verseHit(n, vk)>=2 || (RE_READ.test(n) && (vk? hasBook(n, vk.book) || /장|절/.test(n) : true))) read={s:g.s, e:g.e, seg:g}; continue; }
+      if(g.s - read.s > 600){ read=null; continue; }                      // 10분 넘게 설교 첫마디가 없으면 다른 곳이었던 것
+      if(RE_AMEN.test(n) && g.s - read.e < 240 && n.length<=12){ read.amen=g; continue; }
+      if(read.amen && !start){ start={t:refineStart(s,g.s), seg:g, why:'성경봉독 끝(아멘) 다음 말'}; cands.push(start); break outer; }
+      const isOpen = RE_OPEN.test(n) || titleParts.some(p=>p && n.includes(p));
+      if(g.s - read.s > 12){
+        const q=quietRuns(s, read.e, g.s+0.3, 1.5); if(q.length && !cands.some(x=>x.why.includes('정적'))) cands.push({t:r3(q[q.length-1][1]-0.25), seg:g, why:'성경봉독 뒤 정적'});
+        if(isOpen){ cands.push({t:refineStart(s,g.s), seg:g, why:'설교 첫마디'}); start=cands.find(x=>x.why.includes('정적'))||cands[cands.length-1]; break outer; }
+      }
+      read.e=g.e;
+    }
+  }
+  if(!start && cands.length) start=cands[0];
+  if(!start) return {start:null, end:null, all, cands};
+  if(opts.startOnly) return {start, end:null, all, cands};
+  // 끝: 시작 15분 뒤부터 처음 나오는 "기도하겠습니다" 말이 끝난 곳 (그 뒤 기도는 넣지 않음)
+  const minLen=opts.minLen ?? (window.PRAISE_MINLEN||900);
+  for(let pt=Math.floor((start.t+minLen)/PIECE)*PIECE; pt<to && !end; pt+=PIECE){
+    say(`설교 끝점(기도하겠습니다) 찾는 중 ${fmt(pt,false)} / ${fmt(to,false)}`);
+    for(const g of await listen(pt)){ if(g.s < start.t+minLen) continue; const n=nrm(g.t);
+      if(RE_PRAYNOW.test(n)){ const q=quietRuns(s, g.e-0.5, g.e+4, 0.4); end={t: q.length? r3(q[0][0]+0.6) : r3(g.e+0.8), seg:g, ctx:g.t}; break; } }
+  }
+  return {start, end, all, cands};
+}
+
 /* 도우미용: 파형을 기다려서 받기 (저장해 둔 것이 있으면 바로) */
 async function ensurePeaks(s){
   if(s.peaks) return s.peaks;
