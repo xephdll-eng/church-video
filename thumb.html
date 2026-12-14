@@ -790,17 +790,25 @@ async function ocrBulletin(file, msg){
     const allW = mlines.flatMap(l=>l.words);
     const seg = mrows.filter(r=>r.y1 < img.height*0.375*SC);   // 찬양예배 칸만 (수요예배 칸 위)
     const rightOf = r => joinWords(allW.filter(w=>{ const cx=(w.bbox.x0+w.bbox.x1)/2, cy=(w.bbox.y0+w.bbox.y1)/2; return cx>0.755*mid.width && cy>r.y0-12 && cy<r.y1+12; }));
-    const pr = seg.find(r=>/^설교/.test(r.label) && r.mid && !REF_RE.test(r.mid));
+    // 글자가 조금 틀려도(설고·설교、 등) 알아보게 — 한글만 남겨서 비교
+    const lab = r => (r.label||'').replace(/[^가-힣]/g,'');
+    const fixRole = t => t.replace(/\s+/g,'').replace(/[목독옥]\s*[사시]$/,'목사').replace(/[목독옥][사시](?=\W|$)/,'목사');
+    let pr = seg.find(r=>/^설[교고구]?$|^설교/.test(lab(r)) && r.mid && !REF_RE.test(r.mid))
+          || seg.find(r=>r.mid && !REF_RE.test(r.mid) && /["“”《「『]/.test(r.mid) && ROLE_RE.test(fixRole(r.right||'')) && !/축도|기도|인도|찬양/.test(lab(r)));
+    // 설교 줄에 본문만 있고 제목은 위에 《…》로 따로 있는 주 (예: 말씀축제)
+    let bannerVerse = null;
+    if(!pr){ const sv = seg.find(r=>/^설[교고구]?$|^설교/.test(lab(r)) && REF_RE.test(r.mid||'')); const bn = seg.find(r=>/《[^》]+》|<<[^>]+>>/.test(r.mid||''));
+      if(sv && bn){ pr = {...sv, mid:(bn.mid.match(/《([^》]+)》|<<([^>]+)>>/)||[])[1] || bn.mid}; bannerVerse = sv.mid; } }
     if(pr){
-      let pm = rightOf(pr).replace(/\s+/g,'').match(ROLE_RE);
+      let pm = fixRole(rightOf(pr)).match(ROLE_RE);
       if(!pm){
         await w.setParameters({ tessedit_pageseg_mode: '7' });
         const rc = makeCanvas(img, W3+0.74*W3, pr.y0/SC-8, 0.26*W3, (pr.y1-pr.y0)/SC+16, 3);
-        pm = joinWords((await w.recognize(rc,{},{blocks:true})).data.lines.flatMap(l=>l.words)).replace(/\s+/g,'').match(ROLE_RE);
+        pm = fixRole(joinWords((await w.recognize(rc,{},{blocks:true})).data.lines.flatMap(l=>l.words))).match(ROLE_RE);
         await w.setParameters({ tessedit_pageseg_mode: '3' });
       }
       out.praise = { title: pr.mid, preacher: pm?pm[1]:null, role: pm?pm[2]:null };
-      const pv = seg.find(r=>/성경|봉독/.test(r.label) && REF_RE.test(r.mid));
+      const pv = seg.find(r=>/성경|봉독|경봉|봉녹/.test(lab(r)) && REF_RE.test(r.mid||'')) || (bannerVerse?{mid:bannerVerse}:null) || seg.filter(r=>r.y1<=pr.y0 && REF_RE.test(r.mid||'')).pop();
       if(pv){ const m=pv.mid.match(REF_RE); out.praise.verse=`${m[1]} ${m[2]}:${m[3].replace(/\s+/g,'')}`; }
     }
     // 특송표 머리줄 (첫째주(11/1) 둘째주(11/8)… 의 날짜에서 거꾸로 계산)
