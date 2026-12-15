@@ -5,16 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="96Lab">
 <title>곡 보관함</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
   :root{ --bg:#f6f2ec; --card:#fff; --ink:#2b2420; --sub:#7a6f66; --line:#e6ddd2; --brand:#86530B; --brand2:#a8691a; --soft:#f3e9dc; --ok:#2f8a57; --bad:#b23b3b; --warn:#a86a12; }
   *{box-sizing:border-box}
-  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:16px;line-height:1.55}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Pretendard Variable','Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:16px;line-height:1.55}
   button,input,select{font:inherit;color:inherit}
-  header{padding:14px 16px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header{padding:14px 28px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   header h1{margin:0;font-size:18px;font-weight:800;flex:1} header h1 span{color:var(--brand)}
   header a{color:var(--sub);font-size:14px;text-decoration:none}
-  main{max-width:880px;margin:0 auto;padding:16px}
+  main{max-width:1800px;margin:0 auto;padding:20px 28px;display:grid;grid-template-columns:440px minmax(0,1fr);gap:20px;align-items:start}
+  .side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding-right:2px}
+  .lib{min-height:calc(100vh - 120px)}
+  @media (max-width:1100px){ main{grid-template-columns:1fr} .side{position:static;max-height:none} }
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:14px}
   h2{font-size:17px;margin:0 0 6px} .sub{color:var(--sub);font-size:14px;margin:0 0 12px}
   input[type=text],input[type=url],select{width:100%;padding:11px 12px;border:1px solid #d9cbb9;border-radius:10px;background:#fff;font-size:16px}
@@ -28,6 +32,31 @@
   .hidden{display:none!important}
   .song{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
   .song:first-child{border-top:0}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-top:12px;align-content:start}
+  .tiles .song{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fffdf9}
+  .tiles .song:not(.hy) .t{grid-column:1/-1}
+  .tiles .song:hover{border-color:#d3bfa6;background:#fff;box-shadow:0 2px 10px rgba(80,50,10,.06)}
+  .tiles .song .t b{font-size:15.5px}
+  .tiles .song .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+  .tiles .song .acts .mg{opacity:0;transition:opacity .12s}
+  .tiles .song:hover .acts .mg,.tiles .song:focus-within .acts .mg{opacity:1}
+  .no{flex:none;width:50px;height:50px;border-radius:10px;background:var(--soft);color:var(--brand);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:19px;line-height:1}
+  .no small{font-size:11px;font-weight:600;margin-top:3px;color:var(--sub)}
+  .song .t small{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .chip{border:1px solid #d9cbb9;background:#fff;border-radius:20px;padding:5px 13px;font-size:14px;cursor:pointer;font-weight:600}
+  .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .chip span{opacity:.7;font-weight:500;margin-left:3px}
+  .libhd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .libhd h2{margin:0;flex:1}
+  .libhd select{width:auto;padding:8px 10px;font-size:14.5px}
+  .grp{margin-top:18px} .grp:first-child{margin-top:4px}
+  .grp h3{font-size:15.5px;margin:0;display:flex;align-items:center;gap:8px;padding-bottom:6px;border-bottom:2px solid var(--soft)}
+  .grp h3 span{color:var(--sub);font-weight:500;font-size:13.5px}
+  .grp h3 .more{margin-left:auto}
+  .grp .tiles{margin-top:10px}
+  .no.dt{background:#e9f0fa;color:#2c5d9b} .no.dt small{color:#5a7699}
+  .tiles .song.hy{grid-template-columns:auto minmax(0,1fr)}
   .song .t{flex:1;min-width:0} .song .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .song .t small{color:var(--sub);font-size:13px}
   .badge{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-right:4px;background:var(--soft);color:var(--brand)}
@@ -43,6 +72,7 @@
 <body>
 <header><h1><span>진주갈릴리교회</span> 곡 보관함</h1><a href="./">← 영상 도우미</a></header>
 <main>
+<aside class="side">
   <div class="card" id="acct">
     <h2>교회 구글 계정으로 로그인</h2>
     <p class="sub">한 번 받은 결단송·찬양 파일은 교회 구글 드라이브의 "영상도우미 곡 보관함" 폴더에 모아 둬요. 같은 계정이면 방송실이든 집이든 같은 보관함이 보여요. 이 도우미는 자기가 넣은 파일만 볼 수 있고, 드라이브의 다른 파일은 보지 못해요.</p>
@@ -89,11 +119,16 @@
     <details id="hLogBox" class="hidden" style="margin-top:6px"><summary style="cursor:pointer;color:var(--sub);font-size:14px">자세히 보기</summary><div id="hLog" style="font-size:13.5px;color:var(--sub);max-height:220px;overflow:auto;margin-top:6px"></div></details>
   </div>
 
-  <div class="card">
-    <div class="row"><h2 class="grow" style="margin:0">보관함 전체 <span id="count" style="color:var(--sub);font-weight:500;font-size:14px"></span></h2><input type="text" id="filter" placeholder="목록에서 찾기" style="max-width:240px"><button class="btn sm hidden" id="convAll">예전 PPT 모두 .pptx로 바꾸기</button><button class="btn sm" id="reload">새로고침</button></div>
-    <div id="all" style="margin-top:8px"><div class="empty">로그인하면 보관함 목록이 보여요.</div></div>
+</aside>
+
+<section>
+  <div class="card lib">
+    <div class="libhd"><h2>보관함 전체 <span id="count" style="color:var(--sub);font-weight:500;font-size:14px"></span></h2><input type="text" id="filter" placeholder="제목이나 장 번호로 거르기 (예: 115, 나의 산 소망)" style="max-width:380px"><select id="sort" title="정렬"><option value="grp">종류별로 묶어 보기</option><option value="abc">장 번호·가나다순</option><option value="new">최근에 넣은 순</option><option value="old">오래된 순</option></select><button class="btn sm hidden" id="convAll">예전 PPT 모두 .pptx로 바꾸기</button><button class="btn sm" id="reload">새로고침</button></div>
+    <div class="chips" id="chips"></div>
+    <div id="all"><div class="empty">로그인하면 보관함 목록이 보여요.</div></div>
   </div>
   <p class="sub" style="text-align:center">찬양 자료 출처: <a href="https://cwy0675.tistory.com/" target="_blank" rel="noopener" style="color:var(--brand)">Praise &amp; Worship Service (cwy0675.tistory.com)</a> · 자료는 교회 안 예배용으로만, 받은 그대로 써 주세요 (CC BY-NC-ND).</p>
+</section>
 </main>
 <footer>진주갈릴리교회 곡 보관함 · 만든 곳 96Lab</footer>
 
@@ -116,10 +151,12 @@ $('signIn').onclick=async()=>{ try{ await SONGS.signIn(); acctUi(); await render
 SONGS.prepare(clientId).then(ok=>{ if(!ok) setMsg($('acctMsg'),'구글 클라이언트 ID가 없어요. 영상 도우미의 ⚙ 설정을 확인해 주세요.','bad'); }).catch(e=>onErr(e,$('acctMsg')));
 
 function songRow(s, opts={}){
-  const d=document.createElement('div'); d.className='song';
+  const d=document.createElement('div'); d.className='song'+(s.no?' hy':'');
   const sameTag = opts.score!=null ? (opts.score>=0.9?'<span class="badge same">같은 곡</span>':`<span class="badge">비슷한 곡 ${Math.round(opts.score*100)}%</span>`) : '';
-  d.innerHTML=`<div class="t"><b title="${esc(s.name)}">${esc(s.title)}</b><small>${sameTag}${fmtBadge(s.fmt)}${isWide(s.name)?'<span class="badge">와이드</span>':''}<span class="badge">${esc(s.kind||'곡')}</span> ${kb(s.size)} · ${esc((s.created||'').slice(0,10))}</small></div>
-    <button class="btn sm" data-a="get">받기</button>${opts.manage?'<button class="btn sm" data-a="ren">제목 고치기</button><button class="btn sm" data-a="del">지우기</button>':''}`;
+  const isPpt=s.kind===TPL_KIND; if(isPpt) d.classList.add('hy');
+  const dt=(s.created||'').slice(5,10).replace('-','/').replace(/^0/,'');
+  d.innerHTML=`${s.no?`<div class="no">${s.no}<small>장</small></div>`:isPpt?`<div class="no dt" style="font-size:15px">${esc(dt)}<small>만든 날</small></div>`:''}<div class="t"><b title="${esc(s.name)}">${esc(s.title)}</b><small>${sameTag}${fmtBadge(s.fmt)}${isWide(s.name)?'<span class="badge">와이드</span>':''}${(s.no||isPpt)?'':`<span class="badge">${esc(s.kind||'곡')}</span>`}${kb(s.size)} · ${esc((s.created||'').slice(0,10))}</small></div>
+    <div class="acts">${opts.manage?'<button class="btn sm mg" data-a="ren">제목 고치기</button><button class="btn sm mg" data-a="del">지우기</button>':''}<button class="btn sm" data-a="get">받기</button></div>`;
   d.querySelector('[data-a=get]').onclick=async e=>{ const b=e.target; b.disabled=true; b.textContent='받는 중…';
     try{ const blob=await SONGS.download(s.id); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=s.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),30000); b.textContent='받기'; }
     catch(err){ b.textContent='다시 받기'; alert(err.message); } b.disabled=false; };
@@ -194,13 +231,50 @@ async function renderAll(force){
   try{ ALL=await SONGS.list(force); }catch(e){ $('all').innerHTML=`<div class="empty bad">${esc(e.message)}</div>`; return; }
   drawAll();
 }
+let KIND='전체';
+const TPL_KIND='주일 PPT 틀';
+const KINDS=[TPL_KIND,'결단송','여는 찬양','파송의 노래','성가대 찬양','찬송가','기타'];
+const KLABEL=k=>k===TPL_KIND?'주일 PPT':k;
+function kindOf(s){ return s.kind || (s.no?'찬송가':'기타'); }
+let SORT=(()=>{ try{ return localStorage.getItem('gcw_song_sort')||'grp'; }catch(e){ return 'grp'; } })();
+$('sort').value=SORT;
+$('sort').onchange=()=>{ SORT=$('sort').value; try{ localStorage.setItem('gcw_song_sort',SORT); }catch(e){} drawAll(); };
+function drawChips(){
+  const cnt={}; ALL.forEach(s=>{ const k=kindOf(s); cnt[k]=(cnt[k]||0)+1; });
+  const list=['전체',...KINDS.filter(k=>cnt[k]),...Object.keys(cnt).filter(k=>!KINDS.includes(k))];
+  if(!list.includes(KIND)) KIND='전체';
+  $('chips').innerHTML=list.map(k=>`<button class="chip${k===KIND?' on':''}" data-k="${esc(k)}">${esc(KLABEL(k))}<span>${k==='전체'?ALL.length:cnt[k]}</span></button>`).join('');
+  $('chips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{ KIND=b.dataset.k; drawAll(); });
+}
+const byAbc=(a,b)=> (a.no&&b.no) ? a.no-b.no : a.no ? 1 : b.no ? -1 : a.title.localeCompare(b.title,'ko');
+const byNew=(a,b)=> String(b.created).localeCompare(String(a.created));
+function sorted(rows, mode, kind){
+  const r=[...rows];
+  if(mode==='new') return r.sort(byNew);
+  if(mode==='old') return r.sort((a,b)=>-byNew(a,b));
+  if(kind===TPL_KIND) return r.sort(byNew);           // 주일 PPT는 늘 최근 것부터
+  return r.sort(byAbc);
+}
+function tiles(rows){ const g=document.createElement('div'); g.className='tiles'; rows.forEach(s=>g.appendChild(songRow(s,{manage:true}))); return g; }
 function drawAll(){
-  const f=SONGS.norm($('filter').value); const box=$('all'); box.innerHTML='';
-  const rows=f?ALL.filter(s=>s.key.includes(f)):ALL;
-  $('count').textContent=`${ALL.length}곡`+(f?` 중 ${rows.length}곡`:'');
+  const raw=$('filter').value.trim(); const f=SONGS.norm(raw); const num=/^\d{1,3}$/.test(raw)?+raw:null;
+  const box=$('all'); box.innerHTML='';
+  drawChips();
+  let rows=ALL.filter(s=>KIND==='전체'||kindOf(s)===KIND);
+  if(raw) rows=rows.filter(s=> num!=null ? (s.no===num || s.key.includes(f)) : s.key.includes(f));
+  $('count').textContent=`${ALL.length}개`+(rows.length!==ALL.length?` 중 ${rows.length}개`:'');
   const olds=ALL.filter(s=>s.fmt==='ppt').length; $('convAll').classList.toggle('hidden', !olds); $('convAll').textContent=`예전 PPT ${olds}개 모두 .pptx로 바꾸기`;
-  if(!rows.length){ box.innerHTML=`<div class="empty">${ALL.length?'맞는 곡이 없어요.':'아직 비어 있어요. 위에서 곡을 찾아 넣으면 여기에 쌓여요.'}</div>`; return; }
-  rows.forEach(s=>box.appendChild(songRow(s,{manage:true})));
+  if(!rows.length){ box.innerHTML=`<div class="empty">${ALL.length?'맞는 곡이 없어요.':'아직 비어 있어요. 왼쪽에서 곡을 찾아 넣으면 여기에 쌓여요.'}</div>`; return; }
+  if(SORT!=='grp' || KIND!=='전체'){ box.appendChild(tiles(sorted(rows,SORT,KIND))); return; }
+  // 종류별로 묶어 보기: 주일 PPT → 결단송·찬양 → 찬송가(수가 많아 맨 아래)
+  const groups={}; rows.forEach(s=>{ const k=kindOf(s); (groups[k]=groups[k]||[]).push(s); });
+  const order=[...KINDS.filter(k=>groups[k]),...Object.keys(groups).filter(k=>!KINDS.includes(k))];
+  for(const k of order){
+    const sec=document.createElement('div'); sec.className='grp';
+    sec.innerHTML=`<h3>${esc(KLABEL(k))} <span>${groups[k].length}개${k===TPL_KIND?' · 최근 것부터, 4개까지만 남겨요':''}</span><button class="btn sm more" data-k="${esc(k)}">이것만 보기</button></h3>`;
+    sec.querySelector('.more').onclick=()=>{ KIND=k; drawAll(); $('all').scrollIntoView({behavior:'smooth',block:'nearest'}); };
+    sec.appendChild(tiles(sorted(groups[k],'grp',k))); box.appendChild(sec);
+  }
 }
 /* 찬송가 전집 */
 $('hDir').onclick=()=>$('hDirIn').click(); $('hFiles').onclick=()=>$('hFilesIn').click();
