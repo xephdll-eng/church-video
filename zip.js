@@ -1,3 +1,4 @@
+/* © 2026 96Lab(나인식스랩) 정현우. All rights reserved. 무단 복제·수정·재배포 금지. LICENSE 참고 */
 /* 아주 작은 zip 읽기·쓰기 (pptx용). 크롬에 들어 있는 압축 기능(CompressionStream)만 써요. */
 const ZIP = (()=>{
   const CRC = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();

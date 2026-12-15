@@ -1,3 +1,4 @@
+/* © 2026 96Lab(나인식스랩) 정현우. All rights reserved. 무단 복제·수정·재배포 금지. LICENSE 참고 */
 /* 소리 분석·설교 구간 찾기 — 기존 영상편집기.html에서 그대로 옮겨 온 부분 (파형·Whisper·찾기 규칙) */
 const r3 = x => Math.round(x*1000)/1000;
 function fmt(t, frac=true){ t=Math.max(0,t); const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=t%60;

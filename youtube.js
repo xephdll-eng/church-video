@@ -1,3 +1,4 @@
+/* © 2026 96Lab(나인식스랩) 정현우. All rights reserved. 무단 복제·수정·재배포 금지. LICENSE 참고 */
 /* 유튜브 올리기 — 구글 로그인(Google Identity Services) + 이어 올리기(resumable upload). 서버·터미널 없이 크롬 안에서만. */
 const YT = (()=>{
   const SCOPE = 'https://www.googleapis.com/auth/youtube';

@@ -1,3 +1,4 @@
+/* © 2026 96Lab(나인식스랩) 정현우. All rights reserved. 무단 복제·수정·재배포 금지. LICENSE 참고 */
 /* 주일 PPT 편집기 — pptx를 열어 글자 바꾸기, 슬라이드 복제·삭제, 다른 pptx의 슬라이드 가져오기. (zip.js 필요) */
 const PPT = (()=>{
   const NS={ p:'http://schemas.openxmlformats.org/presentationml/2006/main', a:'http://schemas.openxmlformats.org/drawingml/2006/main',
