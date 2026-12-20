@@ -65,7 +65,7 @@ const YT = (()=>{
     const total=blob.size;
     if(!state){
       const r=await fetch(UP+'videos?uploadType=resumable&part=snippet,status', {method:'POST', headers:{Authorization:'Bearer '+token, 'Content-Type':'application/json; charset=UTF-8', 'X-Upload-Content-Length':String(total), 'X-Upload-Content-Type':'video/mp4'},
-        body:JSON.stringify({snippet:{title:meta.title, description:meta.description||'', categoryId:meta.categoryId||'29', defaultLanguage:'ko', defaultAudioLanguage:'ko'}, status:{privacyStatus:meta.privacy||'private', selfDeclaredMadeForKids:false}})});
+        body:JSON.stringify({snippet:{title:meta.title, description:meta.description||'', categoryId:meta.categoryId||'29', defaultLanguage:'ko', defaultAudioLanguage:'ko'}, status:Object.assign({privacyStatus:meta.privacy||'private', selfDeclaredMadeForKids:false}, meta.publishAt?{publishAt:meta.publishAt}:{}, meta.synth?{containsSyntheticMedia:true}:{})})});
       if(!r.ok){ let why=r.status; try{ const j=await r.json(); why=(j.error.errors&&j.error.errors[0].reason)||j.error.message; }catch(e){}
         throw Object.assign(new Error(why==='quotaExceeded' ? '오늘 유튜브 올리기 한도를 다 썼어요. 내일 다시 해 주세요.' : why==='youtubeSignupRequired' ? '이 구글 계정에는 유튜브 채널이 없어요. 교회 채널 계정으로 로그인해 주세요.' : '유튜브가 올리기를 거절했어요: '+why), {status:r.status}); }
       const url=r.headers.get('Location'); if(!url) throw new Error('유튜브 올리기 주소를 받지 못했어요.');
@@ -86,5 +86,7 @@ const YT = (()=>{
       if(q.status===308) state.off=confirmed(q, state.off);
     }
   }
-  return {prepare, signIn, channel, playlists, upload, setThumbnail, addToPlaylist, get signedIn(){ return fresh(); }};
+  /* 올린 뒤 상태 다시 보기: 공개 범위·예약 시각·AI 표시가 실제로 들어갔는지 확인용 */
+  async function status(videoId){ const j=await api('GET','videos?part=status&id='+encodeURIComponent(videoId)); const v=j.items&&j.items[0]; return v ? v.status : null; }
+  return {prepare, signIn, channel, playlists, upload, setThumbnail, addToPlaylist, status, get signedIn(){ return fresh(); }};
 })();

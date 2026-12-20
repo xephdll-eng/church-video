@@ -500,7 +500,7 @@ function shortEditor(el){
         <div class="field" data-cropf><label>자르는 위치</label><p class="help">목사님이 가운데 오게 옮기세요.</p><input type="range" min="0" max="1" step="0.01" data-crop style="width:100%"></div></div>
       <div class="field" style="margin-top:10px"><label>유튜브 제목</label><input type="text" data-title maxlength="100"></div>
       <div class="field" style="margin-top:10px"><label>설명</label><textarea data-desc rows="3"></textarea></div>
-      <div class="row" style="margin-top:10px"><div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option></select></div>
+      <div class="row" style="margin-top:10px"><div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option><option value="schedule">예약 공개</option></select><div data-pubbox style="display:none;margin-top:6px"><label style="font-size:13.5px">공개될 시각</label><input type="datetime-local" data-pubat style="width:100%"><div class="help" style="font-size:12.5px;color:var(--sub)">이 시각까지는 비공개로 있다가 유튜브가 자동으로 공개해요. 지금부터 15분 뒤 이후로 골라 주세요.</div></div><label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px;font-weight:400"><input type="checkbox" data-synth> AI로 만든 사실적인 장면·음성이 들어 있어요</label></div>
         <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">로그인하면 고를 수 있어요</div></div></div>
       <div class="actions" style="justify-content:flex-start"><button class="btn small" data-back>다른 후보 고르기</button><button class="btn small" data-off>쇼츠 안 만들기</button></div>
     <details class="box" open data-capbox><summary>자막 싱크 맞추기</summary>
@@ -530,7 +530,7 @@ function shortEditor(el){
   const sd=el.querySelector('[data-side]'); sd.value=j.side; sd.oninput=()=>{ j.side=+sd.value; LS.set('shSide',j.side); show(); };
   const cr=el.querySelector('[data-crop]'); cr.value=j.cropX; cr.oninput=()=>{ j.cropX=+cr.value; LS.set('shCrop',j.cropX); draw(); };
   const ti=el.querySelector('[data-title]'), de=el.querySelector('[data-desc]'), pr=el.querySelector('[data-priv]'), pl=el.querySelector('[data-pl]');
-  ti.value=j.title; de.value=j.desc; pr.value=j.privacy; ti.oninput=()=>j.title=ti.value; de.oninput=()=>j.desc=de.value; pr.onchange=()=>j.privacy=pr.value;
+  ti.value=j.title; de.value=j.desc; pr.value=j.privacy; ti.oninput=()=>j.title=ti.value; de.oninput=()=>j.desc=de.value; wireSchedule(el, j);
   pl.onchange=()=>{ j.playlist=pl.value; LS.set('pl_short', pl.value); }; j.plSel=pl; fillPlaylists();
   el.querySelector('[data-back]').onclick=()=>{ SHORT.job=null; renderShortsCard(); };
   el.querySelector('[data-off]').onclick=()=>{ SHORT.job=null; SHORT.st= SHORT.st==='ready'?'ready':SHORT.st; renderShortsCard(); };
@@ -645,7 +645,7 @@ function buildReviews(){
           <div class="field" style="margin-top:6px"><label>유튜브 제목</label><input type="text" data-title maxlength="100"></div>
           <div class="field" style="margin-top:10px"><label>설명</label><textarea data-desc rows="4"></textarea></div>
           <div class="row" style="margin-top:10px">
-            <div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option></select></div>
+            <div class="field"><label>공개 범위</label><select data-priv><option value="private">비공개</option><option value="unlisted">일부 공개</option><option value="public">공개</option><option value="schedule">예약 공개</option></select><div data-pubbox style="display:none;margin-top:6px"><label style="font-size:13.5px">공개될 시각</label><input type="datetime-local" data-pubat style="width:100%"><div class="help" style="font-size:12.5px;color:var(--sub)">이 시각까지는 비공개로 있다가 유튜브가 자동으로 공개해요. 지금부터 15분 뒤 이후로 골라 주세요.</div></div><label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px;font-weight:400"><input type="checkbox" data-synth> AI로 만든 사실적인 장면·음성이 들어 있어요</label></div>
             <div class="field"><label>재생목록</label><select data-pl><option value="">(넣지 않음)</option></select><div class="help" data-plhelp style="font-size:12.5px;color:var(--sub)">로그인하면 고를 수 있어요</div></div>
           </div>
         </div>
@@ -679,7 +679,7 @@ function buildReviews(){
     const ti=el.querySelector('[data-title]'), de=el.querySelector('[data-desc]'), pr=el.querySelector('[data-priv]'), pl=el.querySelector('[data-pl]');
     ti.value=j.title; de.value=j.desc; pr.value=j.privacy;
     ti.oninput=()=>{ j.title=ti.value; j.titleEdited=true; }; de.oninput=()=>{ j.desc=de.value; j.descEdited=true; };
-    j.ti=ti; j.de=de; pr.onchange=()=>{ j.privacy=pr.value; };
+    j.ti=ti; j.de=de; wireSchedule(el, j);
     pl.onchange=()=>{ j.playlist=pl.value; LS.set('pl_'+(j.svc||j.kind), pl.value); };
     j.plSel=pl; fillPlaylists();
     try{ el.querySelector('[data-thumb]').src=gq(j.thumb).toDataURL('image/jpeg',0.7); }catch(e){} try{ const ii=el.querySelector('[data-intro]'); if(j.intro) ii.src=gq(j.intro).toDataURL('image/jpeg',0.7); else ii.closest('figure').style.display='none'; }catch(e){}
@@ -753,11 +753,28 @@ async function makeJob(j, up, save){
     return r;
   }catch(e){ jobFail(j,e); return null; }
 }
+/* 예약 공개: 공개 범위에서 '예약 공개'를 고르면 시각 칸이 열려요. 시각은 처음에 "오늘 저녁 7시(지났으면 내일 7시)"로 채워 둠 */
+function defaultPubAt(){ const d=new Date(); d.setHours(19,0,0,0); if(d.getTime()-Date.now()<20*60000) d.setDate(d.getDate()+1);
+  const z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; }
+function wireSchedule(el, j){
+  const pr=el.querySelector('[data-priv]'), box=el.querySelector('[data-pubbox]'), at=el.querySelector('[data-pubat]'), sy=el.querySelector('[data-synth]');
+  if(!j.pubAt) j.pubAt=defaultPubAt();
+  at.value=j.pubAt; sy.checked=!!j.synth; box.style.display = j.privacy==='schedule' ? '' : 'none';
+  pr.onchange=()=>{ j.privacy=pr.value; box.style.display = j.privacy==='schedule' ? '' : 'none'; };
+  at.onchange=()=>{ j.pubAt=at.value; }; sy.onchange=()=>{ j.synth=sy.checked; };
+}
+function fmtKST(iso){ try{ return new Date(iso).toLocaleString('ko-KR',{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ return iso; } }
 async function uploadJob(j, r){
   const msg=j.box.querySelector('[data-msg]'), bar=k=>j.box.querySelector(`[data-bar="${k}"]`);
   try{
     jst(j,'up','run','유튜브에 올리는 중'); let state=null, res=null;
-    const meta={title:(j.title||'').replace(/[<>]/g,'').slice(0,100), description:(j.desc||'').replace(/[<>]/g,''), privacy:j.privacy};
+    const meta={title:(j.title||'').replace(/[<>]/g,'').slice(0,100), description:(j.desc||'').replace(/[<>]/g,''), privacy:j.privacy, synth:!!j.synth};
+    if(j.privacy==='schedule'){
+      const t=new Date(j.pubAt||'');
+      if(isNaN(t)) throw new Error('예약 공개 시각을 골라 주세요.');
+      if(t.getTime()-Date.now()<15*60000) throw new Error('예약 공개 시각은 지금부터 15분 뒤 이후로 골라 주세요.');
+      meta.privacy='private'; meta.publishAt=t.toISOString();
+    }
     while(!res){
       try{ res=await YT.upload(r.blob, meta, p=>{ bar('up').style.width=(p*100).toFixed(1)+'%'; j.box.querySelector('[data-st="up"]').lastChild.textContent=`유튜브에 올리는 중 ${Math.floor(p*100)}%`; }, RUN, state); }
       catch(e){ if(e.message==='stop') throw e; state=e.state||null;
@@ -767,11 +784,17 @@ async function uploadJob(j, r){
     }
     bar('up').parentElement.classList.add('ok'); jst(j,'up','ok','유튜브에 올리기 끝');
     jst(j,'fin','run'); const notes=[];
+    try{ const st=await YT.status(res.id);   // 정말 원하는 상태로 올라갔는지 유튜브에 다시 물어봄
+      if(st){ j.result=st;
+        if(meta.publishAt){ notes.push(st.publishAt ? `예약 ✓ (${fmtKST(st.publishAt)} 공개 예정)` : '예약 ✗ (유튜브가 예약 시각을 받지 않았어요 — 스튜디오에서 직접 예약해 주세요)'); }
+        else if(j.privacy==='public' && st.privacyStatus!=='public'){ notes.push(`공개 ✗ (지금 상태: ${st.privacyStatus} — 스튜디오에서 확인해 주세요)`); }
+        if(meta.synth) notes.push(st.containsSyntheticMedia===true ? 'AI 표시 ✓' : 'AI 표시 ✗ (스튜디오에서 "변경되었거나 합성된 콘텐츠"를 직접 체크해 주세요)');
+      } }catch(e){ notes.push('상태 확인 ✗ ('+e.message+')'); }
     if(j.thumb) try{ const jpg=await GEN.win.canvasToJpeg(gq(j.thumb)); await YT.setThumbnail(res.id, jpg); notes.push('썸네일 ✓'); }
     catch(e){ notes.push(e.status===403 ? '썸네일 ✗ (채널 인증이 필요해요: 유튜브 스튜디오 → 설정 → 채널 → 기능 사용 자격)' : '썸네일 ✗ ('+e.message+')'); }
     if(j.playlist){ try{ await YT.addToPlaylist(j.playlist, res.id); notes.push('재생목록 ✓'); }catch(e){ notes.push('재생목록 ✗ ('+e.message+')'); } }
     jst(j,'fin', notes.some(n=>n.includes('✗'))?'bad':'ok', notes.join(' · ')||'끝');
-    j.box.querySelector('[data-done]').innerHTML=`<div class="done-box"><b>올렸어요!</b><div style="margin:10px 0 2px;font-size:14px;color:var(--sub)">홈페이지에 넣을 주소</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code data-long style="font-size:14.5px">https://www.youtube.com/watch?v=${esc(res.id)}</code><button class="btn small" data-cp="long">주소 복사</button><button class="btn small" data-cp="share" title="홈페이지 담당자에게 카톡으로 보내면, 휴대폰에서 주소 복사와 썸네일 저장을 할 수 있어요">홈페이지 담당자용 링크 복사</button>${j.kind==='sermon'?'<button class="btn small" data-home title="홈페이지 관리자 등록 화면에서 갈릴리 채우기 북마크를 누르면 칸이 채워져요">홈페이지 등록 정보 복사</button> <a href="homepage.html" target="_blank" style="font-size:13px;color:var(--sub)">사용법</a>':''}</div> ${j.privacy==='private'?'지금은 <b>비공개</b>예요. 확인하고 공개로 바꿔 주세요.':''}<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn primary" target="_blank" href="https://studio.youtube.com/video/${encodeURIComponent(res.id)}/edit">유튜브 스튜디오에서 보기</a><a class="btn" target="_blank" href="https://www.youtube.com/watch?v=${encodeURIComponent(res.id)}">영상 열기</a>${j.thumb && notes.some(n=>n.startsWith('썸네일 ✗')) ? '<button class="btn" data-rethumb>썸네일 다시 넣기</button>' : ''}</div></div>`;
+    j.box.querySelector('[data-done]').innerHTML=`<div class="done-box"><b>올렸어요!</b><div style="margin:10px 0 2px;font-size:14px;color:var(--sub)">홈페이지에 넣을 주소</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code data-long style="font-size:14.5px">https://www.youtube.com/watch?v=${esc(res.id)}</code><button class="btn small" data-cp="long">주소 복사</button><button class="btn small" data-cp="share" title="홈페이지 담당자에게 카톡으로 보내면, 휴대폰에서 주소 복사와 썸네일 저장을 할 수 있어요">홈페이지 담당자용 링크 복사</button>${j.kind==='sermon'?'<button class="btn small" data-home title="홈페이지 관리자 등록 화면에서 갈릴리 채우기 북마크를 누르면 칸이 채워져요">홈페이지 등록 정보 복사</button> <a href="homepage.html" target="_blank" style="font-size:13px;color:var(--sub)">사용법</a>':''}</div> ${j.privacy==='private'?'지금은 <b>비공개</b>예요. 확인하고 공개로 바꿔 주세요.':j.privacy==='schedule'?`지금은 <b>비공개</b>이고, <b>${esc(fmtKST(meta.publishAt))}</b>에 유튜브가 자동으로 공개해요.`:''}<div class="actions" style="justify-content:flex-start;margin-top:10px"><a class="btn primary" target="_blank" href="https://studio.youtube.com/video/${encodeURIComponent(res.id)}/edit">유튜브 스튜디오에서 보기</a><a class="btn" target="_blank" href="https://www.youtube.com/watch?v=${encodeURIComponent(res.id)}">영상 열기</a>${j.thumb && notes.some(n=>n.startsWith('썸네일 ✗')) ? '<button class="btn" data-rethumb>썸네일 다시 넣기</button>' : ''}</div></div>`;
     { const hb=j.box.querySelector('[data-home]'); if(hb) hb.onclick=async()=>{ try{ hb.disabled=true; const info=await homeInfo(j,res.id); await navigator.clipboard.writeText(JSON.stringify(info)); hb.textContent='복사했어요 ✓ 등록 화면에서 갈릴리 채우기'; }catch(e){ hb.textContent='복사하지 못했어요: '+e.message; } hb.disabled=false; }; }
     j.box.querySelectorAll('[data-cp]').forEach(b=>b.onclick=async()=>{ const t= b.dataset.cp==='long' ? 'https://www.youtube.com/watch?v='+res.id : new URL('link.html?v='+encodeURIComponent(res.id), location.href).href;
       try{ await navigator.clipboard.writeText(t); const o=b.textContent; b.textContent='복사했어요 ✓'; setTimeout(()=>b.textContent=o,1600); }catch(e){ prompt('복사해 주세요', t); } });
